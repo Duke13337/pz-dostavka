@@ -30,4 +30,33 @@ public static class ImportIssueCodes
     public const string DuplicateIp = "duplicate_ip";
     public const string IpRoleInvalid = "ip_role_invalid";
     public const string IpTtlInvalid = "ip_ttl_invalid";
+
+    /// <summary>Человекочитаемое название вида замечания для отчёта импорта.</summary>
+    public static string Describe(string code) => code switch
+    {
+        CourierOverlap => "Курьер занят: пересечение окон",
+        CourierZoneMismatch => "Зона курьера не совпадает с зоной слота",
+        OrderZoneMismatch => "Зона заказа не совпадает с зоной слота",
+        SlotNotFound => "Слот не найден",
+        CourierNotFound => "Курьер не найден",
+        WeightInvalid => "Некорректный вес",
+        AmountInvalid => "Некорректная сумма",
+        StatusInvalid => "Недопустимый статус",
+        RequiredField => "Не заполнено обязательное поле",
+        FieldTooLong => "Слишком длинное значение",
+        InvalidId => "Некорректный формат идентификатора",
+        DuplicateSlotId => "Дубль слота",
+        DuplicateOrderId => "Дубль заказа",
+        DuplicateCourierId => "Дубль курьера",
+        SlotDateInvalid => "Некорректная дата слота",
+        SlotTimeInvalid => "Некорректное время слота",
+        SlotTimeRangeInvalid => "Конец слота не позже начала",
+        SlotCapacityInvalid => "Некорректная вместимость слота",
+        CourierCapacityInvalid => "Некорректная вместимость курьера",
+        InvalidIp => "Некорректный IPv4-адрес",
+        DuplicateIp => "Дубль IP-адреса",
+        IpRoleInvalid => "Недопустимая роль IP-адреса",
+        IpTtlInvalid => "Некорректный TTL",
+        _ => code,
+    };
 }

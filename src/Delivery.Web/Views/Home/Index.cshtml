@@ -66,7 +66,7 @@
                 <div class="col-md-5">
                     <div class="small text-muted">Строк обработано / принято</div>
                     <div class="fw-semibold">@run.TotalRows / @run.AcceptedRows</div>
-                    <div class="small text-muted">ошибок: @run.ErrorCount · конфликтов: @run.ConflictCount</div>
+                    <div class="small text-muted">строк с ошибками: @run.ErrorCount · строк с конфликтами: @run.ConflictCount</div>
                 </div>
                 <div class="col-md-3 text-md-end">
                     <a class="btn btn-outline-primary" asp-controller="Import" asp-action="Details" asp-route-id="@run.Id">Отчёт об импорте</a>

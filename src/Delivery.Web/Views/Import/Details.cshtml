@@ -3,7 +3,6 @@
     ViewData["Title"] = "Отчёт об импорте";
     var run = Model.Run;
     var duration = (run.CompletedAt ?? run.StartedAt) - run.StartedAt;
-    var issueRows = Model.Issues.Select(i => (i.Sheet, i.RowNumber)).Distinct().Count();
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
@@ -19,7 +18,7 @@
     <div class="alert alert-success" role="alert">@success</div>
 }
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-3">
     <div class="col-6 col-lg-3">
         <div class="card h-100">
             <div class="card-body">
@@ -31,7 +30,7 @@
     <div class="col-6 col-lg-3">
         <div class="card h-100">
             <div class="card-body">
-                <div class="text-muted small text-uppercase">Принято</div>
+                <div class="text-muted small text-uppercase">Принято в базу</div>
                 <div class="fs-2 fw-semibold text-success">@run.AcceptedRows</div>
             </div>
         </div>
@@ -40,7 +39,8 @@
         <div class="card h-100">
             <div class="card-body">
                 <div class="text-muted small text-uppercase">Ошибки</div>
-                <div class="fs-2 fw-semibold @(run.ErrorCount > 0 ? "text-danger" : "")">@run.ErrorCount</div>
+                <div class="fs-2 fw-semibold @(Model.ErrorRowCount > 0 ? "text-danger" : "")">@Model.ErrorRowCount</div>
+                <div class="small text-muted">строк с ошибками · ошибок слота: @Model.SlotErrorRowCount</div>
             </div>
         </div>
     </div>
@@ -48,16 +48,79 @@
         <div class="card h-100">
             <div class="card-body">
                 <div class="text-muted small text-uppercase">Конфликты</div>
-                <div class="fs-2 fw-semibold @(run.ConflictCount > 0 ? "text-warning-emphasis" : "")">@run.ConflictCount</div>
+                <div class="fs-2 fw-semibold @(Model.ConflictCaseCount > 0 ? "text-warning-emphasis" : "")">@Model.ConflictCaseCount</div>
+                <div class="small text-muted">случая · строк в отчёте конфликтов: @Model.ConflictRowCount</div>
             </div>
         </div>
     </div>
 </div>
 
+<div class="alert alert-light border mb-4" role="status">
+    <strong>Итог отчёта:</strong>
+    конфликтов — @Model.ConflictCaseCount (строк в отчёте конфликтов — @Model.ConflictRowCount);
+    ошибок — @Model.ErrorRowCount (из них ошибок слота — @Model.SlotErrorRowCount).
+    <span class="text-muted">
+        Строк с замечаниями: @Model.IssueRowCount из @run.TotalRows — они не загружены в базу;
+        исправьте файл и импортируйте повторно.
+    </span>
+</div>
+
 <p class="small text-muted">
     Запуск №@run.Id · длительность @duration.TotalMilliseconds.ToString("0") мс · IP импорта: @(run.ImportedByIp ?? "—").
-    Строк с замечаниями: @issueRows — они не загружены в базу; исправьте файл и импортируйте повторно.
 </p>
+
+@if (Model.Types.Count > 0)
+{
+    <div class="card mb-4">
+        <div class="card-body">
+            <h2 class="h5">Классификация замечаний</h2>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Тип</th>
+                            <th>Код</th>
+                            <th>Вид замечания</th>
+                            <th class="text-end">Случаев</th>
+                            <th class="text-end">Строк</th>
+                            <th>Объекты</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var type in Model.Types)
+                    {
+                        <tr>
+                            <td>
+                                @if (type.Severity == ImportIssueSeverity.Error)
+                                {
+                                    <span class="badge text-bg-danger">Ошибка</span>
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-warning">Конфликт</span>
+                                }
+                            </td>
+                            <td><code>@type.Code</code></td>
+                            <td>@type.Title</td>
+                            <td class="text-end">@type.CaseCount</td>
+                            <td class="text-end">@type.RowCount</td>
+                            <td>@string.Join(", ", type.Entities)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <p class="small text-muted mb-0 mt-2">
+                Ошибка — проблема одной строки (формат, ссылка на несуществующий слот, несовпадение зоны заказа).
+                Конфликт — противоречие между строкой и справочником/другой строкой (курьер занят на пересекающихся
+                окнах, зона курьера не совпадает с зоной слота). Одна строка может дать сразу два замечания:
+                например, при несовпадении зоны заказа и зоны курьера со слотом строка попадает и в ошибки,
+                и в конфликты. Пересечение окон курьера попадает в отчёт двумя строками,
+                но считается одним конфликтом.
+            </p>
+        </div>
+    </div>
+}
 
 <div class="card mb-4">
     <div class="card-body">
@@ -69,8 +132,8 @@
                         <th>Лист</th>
                         <th class="text-end">Строк</th>
                         <th class="text-end">Принято</th>
-                        <th class="text-end">Ошибки</th>
-                        <th class="text-end">Конфликты</th>
+                        <th class="text-end">Ошибок (строк)</th>
+                        <th class="text-end">Конфликтов (строк)</th>
                     </tr>
                 </thead>
                 <tbody>
