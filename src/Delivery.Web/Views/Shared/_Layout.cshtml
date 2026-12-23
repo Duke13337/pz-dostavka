@@ -1,4 +1,5 @@
-﻿<!DOCTYPE html>
+﻿@inject Delivery.Web.Security.ClientContext Client
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="utf-8" />
@@ -13,24 +14,39 @@
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container">
-                <a class="navbar-brand fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">Доставка</a>
+                <a class="navbar-brand fw-semibold" asp-area="" asp-controller="@(Client.IsClient ? "MyOrders" : "Home")" asp-action="Index">Доставка</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
                         aria-expanded="false" aria-label="Переключить навигацию">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Главная</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Import" asp-action="Index">Импорт Excel</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Dispatch" asp-action="Index">Диспетчерская</a>
-                        </li>
+                        @if (Client.IsAdmin)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Главная</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Dispatch" asp-action="Index">Диспетчерская</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Import" asp-action="Index">Импорт Excel</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Access" asp-action="Index">Доступ по IP</a>
+                            </li>
+                        }
+                        else if (Client.IsClient)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="MyOrders" asp-action="Index">Мои заказы</a>
+                            </li>
+                        }
                     </ul>
-                    <span class="navbar-text small text-muted">Вариант 3 · слоты и курьеры</span>
+                    <span class="navbar-text d-flex flex-wrap align-items-center gap-2">
+                        <span class="badge @Client.RoleBadgeClass">@Client.RoleTitle</span>
+                        <span class="small text-muted"><code>@Client.IpAddress</code></span>
+                    </span>
                 </div>
             </div>
         </nav>
@@ -43,7 +59,7 @@
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            Проектная неделя · Доставка: слоты и курьеры
+            Проектная неделя · Доставка: слоты и курьеры · Вариант 3
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

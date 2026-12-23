@@ -1,12 +1,16 @@
 using Delivery.Core.Data;
 using Delivery.Core.Import;
 using Delivery.Core.Services;
+using Delivery.Web.Security;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options => options.Filters.AddService<IpAccessFilter>());
+
+builder.Services.AddScoped<ClientContext>();
+builder.Services.AddScoped<IpAccessFilter>();
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Не задана строка подключения ConnectionStrings:Default.");
@@ -19,6 +23,7 @@ builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<ConflictService>();
 builder.Services.AddScoped<ImportService>();
 builder.Services.AddScoped<DispatchService>();
+builder.Services.AddScoped<IpAccessAdminService>();
 
 var app = builder.Build();
 
@@ -33,6 +38,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
+app.UseMiddleware<IpAccessMiddleware>();
 app.UseAuthorization();
 
 app.MapStaticAssets();

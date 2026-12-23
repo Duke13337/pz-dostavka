@@ -52,3 +52,19 @@ body {
 .dispatch-actions .form-select {
   min-width: 0;
 }
+
+.access-table td {
+  vertical-align: top;
+}
+
+.access-actions {
+  min-width: 390px;
+}
+
+.access-role-select {
+  width: auto;
+}
+
+.access-ttl-input {
+  width: 6.5rem;
+}

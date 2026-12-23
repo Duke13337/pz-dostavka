@@ -1,0 +1,48 @@
+@model AccessDeniedViewModel
+@{
+    ViewData["Title"] = Model.Heading;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-danger-subtle">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <span class="badge text-bg-danger">403</span>
+                    <h1 class="h4 mb-0">@Model.Heading</h1>
+                </div>
+
+                <p class="fs-5 mb-4">@Model.Message</p>
+
+                <dl class="row small mb-4">
+                    <dt class="col-sm-4">Ваш IP-адрес</dt>
+                    <dd class="col-sm-8"><code>@Model.IpAddress</code></dd>
+
+                    <dt class="col-sm-4">Роль доступа</dt>
+                    <dd class="col-sm-8">@Model.RoleTitle</dd>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.RequiredRoles))
+                    {
+                        <dt class="col-sm-4">Нужна роль</dt>
+                        <dd class="col-sm-8">@Model.RequiredRoles</dd>
+                    }
+                </dl>
+
+                @if (Model.IsUnknownIp)
+                {
+                    <div class="alert alert-light border small mb-0" role="note">
+                        Этот адрес отсутствует в списке доступа. Администратор может добавить его в разделе
+                        «Доступ по IP» с ролью «Клиент» (для телефона) или «Администратор» (для рабочего места).
+                    </div>
+                }
+                else
+                {
+                    <p class="small text-muted mb-0">
+                        Проверьте роль и срок действия привязки IP. Администратор управляет списком и TTL
+                        в разделе «Доступ по IP».
+                    </p>
+                }
+            </div>
+        </div>
+    </div>
+</div>

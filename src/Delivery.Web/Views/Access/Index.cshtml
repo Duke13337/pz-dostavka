@@ -1,0 +1,200 @@
+@model AccessIndexViewModel
+@{
+    ViewData["Title"] = "Доступ по IP";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Доступ по IP</h1>
+        <p class="text-muted mb-0">
+            Белый список адресов, роли и TTL привязки. Текущий IP: <code>@Model.CurrentIp</code>.
+        </p>
+    </div>
+</div>
+
+@if (TempData["AccessSuccess"] is string success)
+{
+    <div class="alert alert-success" role="status">@success</div>
+}
+@if (TempData["AccessError"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-4">
+        <div class="card h-100">
+            <div class="card-body py-3">
+                <div class="text-muted small text-uppercase">Активных</div>
+                <div class="fs-4 fw-semibold text-success">@Model.ActiveCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="card h-100">
+            <div class="card-body py-3">
+                <div class="text-muted small text-uppercase">С истёкшим TTL</div>
+                <div class="fs-4 fw-semibold @(Model.ExpiredCount > 0 ? "text-secondary" : "")">@Model.ExpiredCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="card h-100">
+            <div class="card-body py-3">
+                <div class="text-muted small text-uppercase">Запрещённых</div>
+                <div class="fs-4 fw-semibold @(Model.DeniedCount > 0 ? "text-danger" : "")">@Model.DeniedCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h5 mb-0">Сессии и привязки IP</h2>
+            <span class="small text-muted">Всего записей: @Model.Entries.Count</span>
+        </div>
+
+        @if (Model.Entries.Count == 0)
+        {
+            <p class="text-muted mb-0">Список доступа пуст — добавьте IP-адрес в форме ниже или выполните импорт Excel.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle mb-0 access-table">
+                    <thead>
+                        <tr>
+                            <th>IP-адрес</th>
+                            <th>Роль</th>
+                            <th>Устройство / комментарий</th>
+                            <th>TTL и срок действия</th>
+                            <th>Последняя активность</th>
+                            <th>Статус</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var row in Model.Entries)
+                    {
+                        var entry = row.Entry;
+                        <tr class="@(row.IsCurrent ? "table-active" : "")">
+                            <td>
+                                <div class="fw-semibold"><code>@entry.IpAddress</code></div>
+                                @if (row.IsCurrent)
+                                {
+                                    <span class="badge text-bg-dark">текущий IP</span>
+                                }
+                                <div class="small text-muted">добавлен @entry.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
+                            </td>
+                            <td>
+                                <span class="badge @row.RoleBadgeClass">@row.RoleTitle</span>
+                            </td>
+                            <td>
+                                <div>@(entry.Device ?? "—")</div>
+                                @if (!string.IsNullOrWhiteSpace(entry.Comment))
+                                {
+                                    <div class="small text-muted">@entry.Comment</div>
+                                }
+                            </td>
+                            <td>
+                                @if (entry.ExpiresAt is null)
+                                {
+                                    <div>@row.TtlTitle</div>
+                                    <div class="small text-muted">срок не ограничен</div>
+                                }
+                                else
+                                {
+                                    <div>@row.TtlTitle</div>
+                                    <div class="small text-muted">до @entry.ExpiresAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
+                                }
+                            </td>
+                            <td>
+                                @(entry.LastSeenAt is null
+                                    ? "ещё не заходил"
+                                    : entry.LastSeenAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
+                            </td>
+                            <td>
+                                <span class="badge @row.StatusBadgeClass">@row.StatusTitle</span>
+                            </td>
+                            <td class="access-actions">
+                                <form asp-action="Update" method="post" class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                                    <input type="hidden" name="id" value="@entry.Id" />
+                                    <select name="role" class="form-select form-select-sm access-role-select" aria-label="Роль для @entry.IpAddress">
+                                        <option value="Admin" selected="@(entry.Role == IpRole.Admin ? "selected" : null)">Администратор</option>
+                                        <option value="Client" selected="@(entry.Role == IpRole.Client ? "selected" : null)">Клиент</option>
+                                        <option value="Denied" selected="@(entry.Role == IpRole.Denied ? "selected" : null)">Запрещён</option>
+                                    </select>
+                                    <input type="number" name="ttlHours" min="1" max="@IpAccessAdminService.MaxTtlHours"
+                                           value="@(entry.TtlHours?.ToString() ?? "")" placeholder="TTL, ч"
+                                           class="form-control form-control-sm access-ttl-input" aria-label="TTL для @entry.IpAddress" />
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Сохранить</button>
+                                </form>
+                                <form asp-action="Delete" method="post"
+                                      onsubmit="return confirm('Удалить IP @entry.IpAddress из списка доступа?');">
+                                    <input type="hidden" name="id" value="@entry.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" disabled="@(row.IsCurrent ? "disabled" : null)">Удалить</button>
+                                    @if (row.IsCurrent)
+                                    {
+                                        <span class="small text-muted ms-1">текущий IP защищён</span>
+                                    }
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <p class="small text-muted mt-2 mb-0">
+                Сохранение TTL отсчитывает срок заново от текущего момента (продление). Пустое поле TTL — бессрочная привязка.
+                Роль и TTL применяются со следующего запроса; изменения текущего IP, которые могли бы закрыть доступ к панели,
+                запрещены.
+            </p>
+        }
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h5">Добавить IP-адрес</h2>
+        <p class="text-muted small">
+            Укажите IPv4-адрес телефона или рабочего места. Адрес сразу появится в белом списке и начнёт работать со следующего запроса.
+        </p>
+        <form asp-action="Add" method="post" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label for="add-ip" class="form-label">IP-адрес</label>
+                <input id="add-ip" name="ipAddress" class="form-control" placeholder="192.168.4.25" required maxlength="15" inputmode="decimal" />
+            </div>
+            <div class="col-md-2">
+                <label for="add-role" class="form-label">Роль</label>
+                <select id="add-role" name="role" class="form-select">
+                    <option value="Client">Клиент</option>
+                    <option value="Admin">Администратор</option>
+                    <option value="Denied">Запрещён</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="add-device" class="form-label">Устройство</label>
+                <input id="add-device" name="device" class="form-control" placeholder="Телефон" maxlength="200" />
+            </div>
+            <div class="col-md-2">
+                <label for="add-comment" class="form-label">Комментарий</label>
+                <input id="add-comment" name="comment" class="form-control" maxlength="500" />
+            </div>
+            <div class="col-md-1">
+                <label for="add-ttl" class="form-label">TTL, ч</label>
+                <input id="add-ttl" type="number" name="ttlHours" min="1" max="@IpAccessAdminService.MaxTtlHours"
+                       class="form-control" placeholder="—" />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">Добавить IP</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="alert alert-light border small mb-0" role="note">
+    <strong>Если у телефона сменился IP (DHCP):</strong> добавьте новый адрес телефона с ролью «Клиент» (при необходимости с TTL)
+    и удалите старый. Старый адрес после смены станет для приложения чужим и получит отказ 403, пока снова не появится в списке.
+    Привязки с истёкшим TTL перестают работать автоматически — продлите TTL в таблице или добавьте адрес заново.
+</div>

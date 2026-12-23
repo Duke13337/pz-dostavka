@@ -2,11 +2,13 @@ using Delivery.Core.Data;
 using Delivery.Core.Entities;
 using Delivery.Core.Services;
 using Delivery.Web.Models;
+using Delivery.Web.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Delivery.Web.Controllers;
 
+[RequireIpRole(IpRole.Admin)]
 public class DispatchController : Controller
 {
     private readonly AppDbContext _db;

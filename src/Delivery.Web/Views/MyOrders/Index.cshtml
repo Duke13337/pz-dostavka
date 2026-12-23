@@ -1,0 +1,101 @@
+@model MyOrdersViewModel
+@{
+    ViewData["Title"] = "Мои заказы";
+}
+
+<div class="mb-4">
+    <h1 class="h3 mb-1">Мои заказы</h1>
+    <p class="text-muted mb-0">Клиентская зона: состав заказа, окно доставки, курьер и статус назначения.</p>
+</div>
+
+@if (Model.UnknownClient is not null)
+{
+    <div class="alert alert-warning" role="alert">
+        Покупатель «@Model.UnknownClient» не найден среди заказов. Выберите имя из списка.
+    </div>
+}
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" asp-action="Index" class="row g-2 align-items-end">
+            <div class="col-sm-8 col-lg-6">
+                <label for="client" class="form-label">Покупатель</label>
+                <select id="client" name="client" class="form-select">
+                    <option value="">— выберите покупателя —</option>
+                    @foreach (var name in Model.Clients)
+                    {
+                        <option value="@name" selected="@(string.Equals(name, Model.SelectedClient, StringComparison.Ordinal) ? "selected" : null)">@name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Показать заказы</button>
+            </div>
+        </form>
+        <div class="small text-muted mt-2">
+            Список покупателей взят из импортированных заказов; выбор сохраняется в cookie браузера.
+        </div>
+    </div>
+</div>
+
+@if (Model.SelectedClient is null)
+{
+    <div class="alert alert-info" role="status">
+        Выберите покупателя, чтобы увидеть только его заказы. Чужие заказы в клиентской зоне не показываются.
+    </div>
+}
+else
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h5 mb-0">Заказы покупателя: @Model.SelectedClient</h2>
+        <span class="badge text-bg-light border text-dark">Заказов: @Model.Orders.Count</span>
+    </div>
+
+    @if (Model.Orders.Count == 0)
+    {
+        <div class="alert alert-light border">У этого покупателя пока нет заказов.</div>
+    }
+    else
+    {
+        @foreach (var order in Model.Orders)
+        {
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                        <div>
+                            <span class="fs-5 fw-semibold">@order.Order.Id</span>
+                            <span class="small text-muted">· @order.Order.ClientName</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1">
+                            <span class="badge @order.CourierStatusBadgeClass">@order.CourierStatusTitle</span>
+                            <span class="badge @order.StatusBadgeClass">@order.StatusTitle</span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="small text-uppercase text-muted">Окно доставки</div>
+                            <div class="fw-semibold">@order.WindowTitle</div>
+                            <div class="small text-muted">Зона: @order.WindowZone · Адрес: @order.Order.Address</div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="small text-uppercase text-muted">Курьер</div>
+                            <div class="fw-semibold @(order.IsCourierAssigned ? "" : "text-muted")">@order.CourierTitle</div>
+                            <div class="small text-muted">@order.CourierDetails</div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="small text-uppercase text-muted">Состав заказа</div>
+                            <div class="fw-semibold">@order.WeightTitle · @order.AmountTitle</div>
+                            <div class="small text-muted">Вес и сумма заказа · зона доставки: @order.Order.Zone</div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="small text-uppercase text-muted">Статус</div>
+                            <div class="fw-semibold">@order.StatusTitle</div>
+                            <div class="small text-muted">Назначение курьера: @order.CourierStatusTitle</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+}

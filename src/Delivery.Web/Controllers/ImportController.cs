@@ -1,11 +1,14 @@
 using Delivery.Core.Data;
+using Delivery.Core.Entities;
 using Delivery.Core.Import;
 using Delivery.Web.Models;
+using Delivery.Web.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Delivery.Web.Controllers;
 
+[RequireIpRole(IpRole.Admin)]
 public class ImportController : Controller
 {
     public const string DemoFileName = "Вариант-03-Доставка.xlsx";
@@ -13,12 +16,18 @@ public class ImportController : Controller
 
     private readonly AppDbContext _db;
     private readonly ImportService _importService;
+    private readonly ClientContext _client;
     private readonly ILogger<ImportController> _logger;
 
-    public ImportController(AppDbContext db, ImportService importService, ILogger<ImportController> logger)
+    public ImportController(
+        AppDbContext db,
+        ImportService importService,
+        ClientContext client,
+        ILogger<ImportController> logger)
     {
         _db = db;
         _importService = importService;
+        _client = client;
         _logger = logger;
     }
 
@@ -82,7 +91,7 @@ public class ImportController : Controller
 
             await using (stream)
             {
-                var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+                var ip = _client.IpAddress;
                 var run = await _importService.ImportAsync(stream, fileName, ip, cancellationToken);
                 TempData["ImportSuccess"] =
                     $"Импорт «{run.FileName}» завершён: принято {run.AcceptedRows} из {run.TotalRows} строк, ошибок — {run.ErrorCount}, конфликтов — {run.ConflictCount}.";
