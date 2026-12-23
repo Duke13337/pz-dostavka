@@ -1,0 +1,76 @@
+@model IReadOnlyList<ImportRun>
+@{
+    ViewData["Title"] = "Импорт Excel";
+}
+
+<h1 class="h3 mb-3">Импорт данных из Excel</h1>
+
+@if (TempData["ImportError"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+@if (TempData["ImportSuccess"] is string success)
+{
+    <div class="alert alert-success" role="alert">@success</div>
+}
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h5">Загрузка файла</h2>
+        <p class="text-muted mb-3">
+            Ожидаются листы «Заказы», «Курьеры», «Слоты» и «IP-доступ» (лист «Валидация импорта» — справочный).
+            Строки с ошибками и конфликтами в базу не загружаются, полный отчёт доступен на странице статистики.
+            Повторный импорт заменяет заказы, слоты и курьеров актуальным содержимым файла; IP-записи обновляются по адресу.
+        </p>
+        <form asp-controller="Import" asp-action="Upload" method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
+            <div class="col-md-7">
+                <label for="file" class="form-label">Файл Excel (.xlsx, до 10 МБ)</label>
+                <input type="file" id="file" name="file" accept=".xlsx" class="form-control" />
+            </div>
+            <div class="col-md-5 d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary">Импортировать</button>
+                <button type="submit" name="useDemo" value="true" class="btn btn-outline-secondary">Демо-файл варианта</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<h2 class="h5">История импортов</h2>
+@if (Model.Count == 0)
+{
+    <p class="text-muted">Импортов ещё не было.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Файл</th>
+                    <th>Когда</th>
+                    <th class="text-end">Строк</th>
+                    <th class="text-end">Принято</th>
+                    <th class="text-end">Ошибки</th>
+                    <th class="text-end">Конфликты</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var run in Model)
+            {
+                <tr>
+                    <td>@run.FileName</td>
+                    <td>@run.StartedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                    <td class="text-end">@run.TotalRows</td>
+                    <td class="text-end">@run.AcceptedRows</td>
+                    <td class="text-end">@run.ErrorCount</td>
+                    <td class="text-end">@run.ConflictCount</td>
+                    <td class="text-end">
+                        <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@run.Id">Отчёт</a>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

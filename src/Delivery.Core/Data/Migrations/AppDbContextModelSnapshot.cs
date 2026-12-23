@@ -240,6 +240,10 @@ namespace Delivery.Core.Data.Migrations
                         .HasColumnType("character varying(45)")
                         .HasColumnName("imported_by_ip");
 
+                    b.Property<string>("SheetStatsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sheet_stats_json");
+
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");

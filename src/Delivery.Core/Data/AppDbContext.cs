@@ -96,6 +96,7 @@ public class AppDbContext : DbContext
             e.HasKey(x => x.Id);
             e.Property(x => x.FileName).HasMaxLength(260).IsRequired();
             e.Property(x => x.ImportedByIp).HasMaxLength(45);
+            e.Property(x => x.SheetStatsJson).HasColumnType("jsonb");
             e.HasIndex(x => x.StartedAt);
         });
 

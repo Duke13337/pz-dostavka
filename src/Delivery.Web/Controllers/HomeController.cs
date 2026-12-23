@@ -1,14 +1,34 @@
 using System.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
+using Delivery.Core.Data;
 using Delivery.Web.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Delivery.Web.Controllers;
 
 public class HomeController : Controller
 {
-    public IActionResult Index()
+    private readonly AppDbContext _db;
+
+    public HomeController(AppDbContext db)
     {
-        return View();
+        _db = db;
+    }
+
+    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    {
+        var model = new HomeViewModel
+        {
+            SlotsCount = await _db.Slots.CountAsync(cancellationToken),
+            CouriersCount = await _db.Couriers.CountAsync(cancellationToken),
+            OrdersCount = await _db.Orders.CountAsync(cancellationToken),
+            IpEntriesCount = await _db.IpAccessEntries.CountAsync(cancellationToken),
+            LastImport = await _db.ImportRuns
+                .AsNoTracking()
+                .OrderByDescending(r => r.Id)
+                .FirstOrDefaultAsync(cancellationToken),
+        };
+        return View(model);
     }
 
     public IActionResult Privacy()

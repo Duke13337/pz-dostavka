@@ -1,0 +1,147 @@
+@model ImportDetailsViewModel
+@{
+    ViewData["Title"] = "Отчёт об импорте";
+    var run = Model.Run;
+    var duration = (run.CompletedAt ?? run.StartedAt) - run.StartedAt;
+    var issueRows = Model.Issues.Select(i => (i.Sheet, i.RowNumber)).Distinct().Count();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Отчёт об импорте</h1>
+        <p class="text-muted mb-0">@run.FileName · @run.StartedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</p>
+    </div>
+    <a class="btn btn-outline-secondary" asp-action="Index">← К импорту</a>
+</div>
+
+@if (TempData["ImportSuccess"] is string success)
+{
+    <div class="alert alert-success" role="alert">@success</div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Всего строк</div>
+                <div class="fs-2 fw-semibold">@run.TotalRows</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Принято</div>
+                <div class="fs-2 fw-semibold text-success">@run.AcceptedRows</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Ошибки</div>
+                <div class="fs-2 fw-semibold @(run.ErrorCount > 0 ? "text-danger" : "")">@run.ErrorCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Конфликты</div>
+                <div class="fs-2 fw-semibold @(run.ConflictCount > 0 ? "text-warning-emphasis" : "")">@run.ConflictCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<p class="small text-muted">
+    Запуск №@run.Id · длительность @duration.TotalMilliseconds.ToString("0") мс · IP импорта: @(run.ImportedByIp ?? "—").
+    Строк с замечаниями: @issueRows — они не загружены в базу; исправьте файл и импортируйте повторно.
+</p>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h5">Статистика по листам</h2>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Лист</th>
+                        <th class="text-end">Строк</th>
+                        <th class="text-end">Принято</th>
+                        <th class="text-end">Ошибки</th>
+                        <th class="text-end">Конфликты</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var sheet in Model.SheetStats)
+                {
+                    <tr>
+                        <td>@sheet.Sheet</td>
+                        <td class="text-end">@sheet.TotalRows</td>
+                        <td class="text-end">@sheet.AcceptedRows</td>
+                        <td class="text-end @(sheet.ErrorRows > 0 ? "text-danger fw-semibold" : "")">@sheet.ErrorRows</td>
+                        <td class="text-end @(sheet.ConflictRows > 0 ? "text-warning-emphasis fw-semibold" : "")">@sheet.ConflictRows</td>
+                    </tr>
+                }
+                </tbody>
+                <tfoot>
+                    <tr class="fw-semibold border-top">
+                        <td>Итого</td>
+                        <td class="text-end">@run.TotalRows</td>
+                        <td class="text-end">@run.AcceptedRows</td>
+                        <td class="text-end">@run.ErrorCount</td>
+                        <td class="text-end">@run.ConflictCount</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+
+<h2 class="h5">Ошибки и конфликты</h2>
+@if (Model.Issues.Count == 0)
+{
+    <div class="alert alert-success" role="alert">Замечаний нет — все корректные строки файла загружены в базу.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Лист</th>
+                    <th class="text-end">Строка</th>
+                    <th>Объект</th>
+                    <th>Тип</th>
+                    <th>Код</th>
+                    <th>Описание</th>
+                    <th>Связано с</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var issue in Model.Issues)
+            {
+                <tr>
+                    <td>@issue.Sheet</td>
+                    <td class="text-end">@issue.RowNumber</td>
+                    <td>@(issue.EntityId ?? "—")</td>
+                    <td>
+                        @if (issue.Severity == ImportIssueSeverity.Error)
+                        {
+                            <span class="badge text-bg-danger">Ошибка</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-warning">Конфликт</span>
+                        }
+                    </td>
+                    <td><code>@issue.Code</code></td>
+                    <td>@issue.Message</td>
+                    <td>@(issue.RelatedEntityId ?? "—")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

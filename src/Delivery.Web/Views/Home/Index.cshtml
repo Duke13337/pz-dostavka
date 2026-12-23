@@ -1,8 +1,77 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+﻿@model HomeViewModel
+@{
+    ViewData["Title"] = "Главная";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Доставка: слоты и курьеры</h1>
+        <p class="text-muted mb-0">Вариант 3 · проектная неделя. Данные загружаются из Excel-файла варианта.</p>
+    </div>
+    <a class="btn btn-primary" asp-controller="Import" asp-action="Index">Импорт Excel</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Слоты</div>
+                <div class="fs-2 fw-semibold">@Model.SlotsCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Курьеры</div>
+                <div class="fs-2 fw-semibold">@Model.CouriersCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">Заказы</div>
+                <div class="fs-2 fw-semibold">@Model.OrdersCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-muted small text-uppercase">IP-адреса</div>
+                <div class="fs-2 fw-semibold">@Model.IpEntriesCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <h2 class="h5">Последний импорт</h2>
+        @if (Model.LastImport is null)
+        {
+            <p class="text-muted mb-2">Импорт ещё не выполнялся — в базе нет данных варианта.</p>
+            <a class="btn btn-primary" asp-controller="Import" asp-action="Index">Загрузить файл варианта</a>
+        }
+        else
+        {
+            var run = Model.LastImport;
+            <div class="row g-3 align-items-center">
+                <div class="col-md-4">
+                    <div class="small text-muted">Файл</div>
+                    <div class="fw-semibold">@run.FileName</div>
+                    <div class="small text-muted">@run.StartedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
+                </div>
+                <div class="col-md-5">
+                    <div class="small text-muted">Строк обработано / принято</div>
+                    <div class="fw-semibold">@run.TotalRows / @run.AcceptedRows</div>
+                    <div class="small text-muted">ошибок: @run.ErrorCount · конфликтов: @run.ConflictCount</div>
+                </div>
+                <div class="col-md-3 text-md-end">
+                    <a class="btn btn-outline-primary" asp-controller="Import" asp-action="Details" asp-route-id="@run.Id">Отчёт об импорте</a>
+                </div>
+            </div>
+        }
+    </div>
 </div>

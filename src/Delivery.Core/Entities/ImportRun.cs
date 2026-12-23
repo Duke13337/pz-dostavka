@@ -25,5 +25,8 @@ public class ImportRun
     /// <summary>Строк с конфликтами (ImportIssueSeverity.Conflict).</summary>
     public int ConflictCount { get; set; }
 
+    /// <summary>Итоги по листам в формате JSON (для страницы статистики импорта).</summary>
+    public string? SheetStatsJson { get; set; }
+
     public List<ImportIssue> Issues { get; set; } = [];
 }

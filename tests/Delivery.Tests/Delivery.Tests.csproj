@@ -22,4 +22,8 @@
     <ProjectReference Include="..\..\src\Delivery.Core\Delivery.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\..\data\Вариант-03-Доставка.xlsx" Link="TestData\Вариант-03-Доставка.xlsx" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
