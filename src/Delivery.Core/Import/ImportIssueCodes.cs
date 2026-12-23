@@ -9,6 +9,7 @@ public static class ImportIssueCodes
 
     public const string SlotNotFound = "slot_not_found";
     public const string CourierNotFound = "courier_not_found";
+    public const string OrderNotFound = "order_not_found";
     public const string CourierOverlap = "courier_overlap";
     public const string CourierZoneMismatch = "courier_zone_mismatch";
     public const string OrderZoneMismatch = "order_zone_mismatch";
@@ -39,6 +40,7 @@ public static class ImportIssueCodes
         OrderZoneMismatch => "Зона заказа не совпадает с зоной слота",
         SlotNotFound => "Слот не найден",
         CourierNotFound => "Курьер не найден",
+        OrderNotFound => "Заказ не найден",
         WeightInvalid => "Некорректный вес",
         AmountInvalid => "Некорректная сумма",
         StatusInvalid => "Недопустимый статус",

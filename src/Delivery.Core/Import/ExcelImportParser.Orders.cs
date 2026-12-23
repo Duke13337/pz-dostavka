@@ -1,5 +1,6 @@
 using ClosedXML.Excel;
 using Delivery.Core.Entities;
+using Delivery.Core.Services;
 
 namespace Delivery.Core.Import;
 
@@ -24,7 +25,7 @@ public sealed partial class ExcelImportParser
         public Courier? Courier { get; init; }
     }
 
-    private static SheetOutcome<Order> ParseOrders(
+    private SheetOutcome<Order> ParseOrders(
         IXLWorksheet ws,
         IReadOnlyCollection<Slot> slots,
         IReadOnlyCollection<Courier> couriers)
@@ -159,17 +160,10 @@ public sealed partial class ExcelImportParser
             // 5. Проверки зон: заказ обязан совпадать со слотом (ошибка), курьер — со слотом (конфликт).
             if (slot is not null)
             {
-                if (zone.Length > 0 && !string.Equals(zone, slot.Zone, StringComparison.OrdinalIgnoreCase))
+                foreach (var conflict in _conflicts.CheckImportZones(zone, slot, courier))
                 {
-                    issues.Add(Issue(ws.Name, rowNumber, orderId, ImportIssueSeverity.Error, ImportIssueCodes.OrderZoneMismatch,
-                        $"Зона заказа «{zone}» не совпадает с зоной слота «{slot.Id}» («{slot.Zone}»).", slot.Id));
-                }
-
-                if (courier is not null && !string.Equals(courier.Zone, slot.Zone, StringComparison.OrdinalIgnoreCase))
-                {
-                    issues.Add(Issue(ws.Name, rowNumber, orderId, ImportIssueSeverity.Conflict, ImportIssueCodes.CourierZoneMismatch,
-                        $"Курьер «{courier.Id}» обслуживает зону «{courier.Zone}», а слот «{slot.Id}» относится к зоне «{slot.Zone}».",
-                        slot.Id));
+                    issues.Add(Issue(ws.Name, rowNumber, orderId, conflict.Severity,
+                        conflict.Code, conflict.Message, conflict.RelatedEntityId));
                 }
             }
 
@@ -198,47 +192,24 @@ public sealed partial class ExcelImportParser
 
         // 6. Конфликт «курьер занят»: только среди полностью корректных строк, где курьер совпадает
         //    со слотом по зоне (строки с конфликтом зоны отсекаются раньше и в проверку не попадают).
+        //    Сама логика пересечения окон и исключений вынесена в ConflictService.
         var conflictedRows = new HashSet<int>();
-        var candidatesByCourier = accepted
-            .Where(c => c.Slot is not null && c.Courier is not null)
-            .GroupBy(c => c.Courier!.Id, StringComparer.OrdinalIgnoreCase);
+        var assignments = accepted
+            .Where(candidate => candidate.Slot is not null)
+            .Select(candidate => new OrderSlotAssignment(candidate.RowNumber, candidate.Order, candidate.Slot!));
 
-        foreach (var group in candidatesByCourier)
+        foreach (var overlap in _conflicts.FindCourierOverlaps(assignments))
         {
-            var list = group.ToList();
-            for (var i = 0; i < list.Count; i++)
-            {
-                for (var j = i + 1; j < list.Count; j++)
-                {
-                    var a = list[i];
-                    var b = list[j];
-                    var slotA = a.Slot!;
-                    var slotB = b.Slot!;
+            var first = overlap.First;
+            var second = overlap.Second;
 
-                    // Несколько заказов в одном слоте — норма.
-                    if (string.Equals(slotA.Id, slotB.Id, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (slotA.Date != slotB.Date) continue;
+            outcome.Issues.Add(Issue(ws.Name, first.RowNumber, first.Order.Id, ImportIssueSeverity.Conflict,
+                ImportIssueCodes.CourierOverlap, overlap.FirstMessage, second.Order.Id));
+            outcome.Issues.Add(Issue(ws.Name, second.RowNumber, second.Order.Id, ImportIssueSeverity.Conflict,
+                ImportIssueCodes.CourierOverlap, overlap.SecondMessage, first.Order.Id));
 
-                    // Окна полуоткрытые [начало, конец): стык 12:00–12:00 пересечением не является.
-                    if (slotA.StartTime >= slotB.EndTime || slotB.StartTime >= slotA.EndTime) continue;
-
-                    var overlapStart = slotA.StartTime > slotB.StartTime ? slotA.StartTime : slotB.StartTime;
-                    var overlapEnd = slotA.EndTime < slotB.EndTime ? slotA.EndTime : slotB.EndTime;
-                    var overlapText = $"{DmY(slotA.Date)}, {Hm(overlapStart)}–{Hm(overlapEnd)}";
-
-                    outcome.Issues.Add(Issue(ws.Name, a.RowNumber, a.Order.Id, ImportIssueSeverity.Conflict,
-                        ImportIssueCodes.CourierOverlap,
-                        $"Курьер «{a.Order.CourierId}» уже назначен на заказ «{b.Order.Id}» (слот «{slotB.Id}», {FormatWindow(slotB)}). Пересечение окон: {overlapText}.",
-                        b.Order.Id));
-                    outcome.Issues.Add(Issue(ws.Name, b.RowNumber, b.Order.Id, ImportIssueSeverity.Conflict,
-                        ImportIssueCodes.CourierOverlap,
-                        $"Курьер «{b.Order.CourierId}» уже назначен на заказ «{a.Order.Id}» (слот «{slotA.Id}», {FormatWindow(slotA)}). Пересечение окон: {overlapText}.",
-                        a.Order.Id));
-
-                    conflictedRows.Add(a.RowNumber);
-                    conflictedRows.Add(b.RowNumber);
-                }
-            }
+            conflictedRows.Add(first.RowNumber);
+            conflictedRows.Add(second.RowNumber);
         }
 
         foreach (var candidate in accepted)

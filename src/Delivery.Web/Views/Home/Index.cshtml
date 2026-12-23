@@ -8,7 +8,10 @@
         <h1 class="h3 mb-1">Доставка: слоты и курьеры</h1>
         <p class="text-muted mb-0">Вариант 3 · проектная неделя. Данные загружаются из Excel-файла варианта.</p>
     </div>
-    <a class="btn btn-primary" asp-controller="Import" asp-action="Index">Импорт Excel</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" asp-controller="Dispatch" asp-action="Index">Диспетчерская</a>
+        <a class="btn btn-outline-primary" asp-controller="Import" asp-action="Index">Импорт Excel</a>
+    </div>
 </div>
 
 <div class="row g-3 mb-4">

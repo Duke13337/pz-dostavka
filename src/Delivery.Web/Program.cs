@@ -1,5 +1,6 @@
 using Delivery.Core.Data;
 using Delivery.Core.Import;
+using Delivery.Core.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,8 +15,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
 
 builder.Services.AddSingleton<ExcelImportParser>();
-builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddSingleton<ConflictService>();
 builder.Services.AddScoped<ImportService>();
+builder.Services.AddScoped<DispatchService>();
 
 var app = builder.Build();
 

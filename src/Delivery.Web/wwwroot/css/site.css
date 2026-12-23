@@ -40,3 +40,15 @@ body {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+
+.dispatch-table td {
+  vertical-align: top;
+}
+
+.dispatch-actions {
+  min-width: 390px;
+}
+
+.dispatch-actions .form-select {
+  min-width: 0;
+}

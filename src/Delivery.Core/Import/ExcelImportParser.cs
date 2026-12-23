@@ -1,6 +1,7 @@
 using System.Globalization;
 using ClosedXML.Excel;
 using Delivery.Core.Entities;
+using Delivery.Core.Services;
 
 namespace Delivery.Core.Import;
 
@@ -19,6 +20,13 @@ public sealed partial class ExcelImportParser
     private const string SlotIdPrefix = "С-";
     private const string CourierIdPrefix = "К-";
     private const string OrderIdPrefix = "З-";
+
+    private readonly ConflictService _conflicts;
+
+    public ExcelImportParser(ConflictService? conflictService = null)
+    {
+        _conflicts = conflictService ?? new ConflictService();
+    }
 
     /// <summary>Разбирает книгу Excel: корректные строки попадают в результат, проблемные — в отчёт.</summary>
     public ImportParseResult Parse(Stream stream, DateTimeOffset now)
@@ -240,9 +248,9 @@ public sealed partial class ExcelImportParser
         _ => 4,
     };
 
-    private static string Hm(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+    private static string Hm(TimeOnly time) => ScheduleFormat.Time(time);
 
-    private static string DmY(DateOnly date) => date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+    private static string DmY(DateOnly date) => ScheduleFormat.Date(date);
 
-    private static string FormatWindow(Slot slot) => $"{DmY(slot.Date)}, {Hm(slot.StartTime)}–{Hm(slot.EndTime)}";
+    private static string FormatWindow(Slot slot) => ScheduleFormat.Window(slot);
 }

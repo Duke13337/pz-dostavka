@@ -1,8 +1,6 @@
-using System.Globalization;
-using System.Net;
-using System.Net.Sockets;
 using ClosedXML.Excel;
 using Delivery.Core.Entities;
+using Delivery.Core.Security;
 
 namespace Delivery.Core.Import;
 
@@ -132,27 +130,6 @@ public sealed partial class ExcelImportParser
         text.Length == 0 || text is "—" or "–" or "-" or "−";
 
     /// <summary>Строгий IPv4: четыре октета 0–255 без ведущих нулей, только каноническая запись.</summary>
-    private static bool TryParseIpv4(string text, out string canonical)
-    {
-        canonical = string.Empty;
-        var parts = text.Split('.');
-        if (parts.Length != 4) return false;
-
-        foreach (var part in parts)
-        {
-            if (part.Length is 0 or > 3) return false;
-            if (part.Length > 1 && part[0] == '0') return false;
-            foreach (var ch in part)
-            {
-                if (!char.IsAsciiDigit(ch)) return false;
-            }
-
-            if (!byte.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out _)) return false;
-        }
-
-        if (!IPAddress.TryParse(text, out var address) || address.AddressFamily != AddressFamily.InterNetwork) return false;
-
-        canonical = address.ToString();
-        return string.Equals(canonical, text, StringComparison.Ordinal);
-    }
+    private static bool TryParseIpv4(string text, out string canonical) =>
+        IpAddressHelper.TryParseIpv4(text, out canonical);
 }
