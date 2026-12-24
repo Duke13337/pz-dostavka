@@ -1,0 +1,65 @@
+name: dostavka
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: delivery
+      POSTGRES_USER: delivery
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-delivery_dev_password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U delivery -d delivery"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - delivery_net
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=delivery;Username=delivery;Password=${POSTGRES_PASSWORD:-delivery_dev_password}"
+      # Доверяем X-Forwarded-* только от nginx с адреса 172.28.0.10 (см. nginx/default.conf).
+      ReverseProxy__KnownProxies__0: "172.28.0.10"
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8080"
+    networks:
+      delivery_net:
+        ipv4_address: 172.28.0.11
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      # Публичный порт для клиентов (телефоны и другие устройства в сети).
+      - "${NGINX_PORT:-8081}:80"
+      # Админский порт только на loopback хоста: вход с ВМ/хоста, снаружи недоступен.
+      - "127.0.0.1:${NGINX_ADMIN_PORT:-8080}:8081"
+    volumes:
+      - ./nginx:/etc/nginx/conf.d:ro
+    depends_on:
+      - app
+    networks:
+      delivery_net:
+        ipv4_address: 172.28.0.10
+
+volumes:
+  pgdata:
+
+networks:
+  delivery_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24

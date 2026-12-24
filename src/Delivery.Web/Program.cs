@@ -1,7 +1,10 @@
+using System.Net;
 using Delivery.Core.Data;
 using Delivery.Core.Import;
 using Delivery.Core.Services;
+using Delivery.Web.Infrastructure;
 using Delivery.Web.Security;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,6 +14,24 @@ builder.Services.AddControllersWithViews(options => options.Filters.AddService<I
 
 builder.Services.AddScoped<ClientContext>();
 builder.Services.AddScoped<IpAccessFilter>();
+
+// За прокси (nginx) реальный IP клиента приходит в X-Forwarded-For / X-Forwarded-Proto.
+// Заголовкам доверяем только от явно перечисленных прокси (ReverseProxy:KnownProxies),
+// иначе прямой запрос с подделанным X-Forwarded-For игнорируется.
+var knownProxies = builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [];
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownProxies.Clear();
+    options.KnownIPNetworks.Clear();
+    foreach (var value in knownProxies)
+    {
+        if (IPAddress.TryParse(value?.Trim(), out var address))
+        {
+            options.KnownProxies.Add(address);
+        }
+    }
+});
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Не задана строка подключения ConnectionStrings:Default.");
@@ -27,6 +48,8 @@ builder.Services.AddScoped<IpAccessAdminService>();
 
 var app = builder.Build();
 
+await DbInitializer.InitializeAsync(app.Services);
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
@@ -35,6 +58,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseRouting();
 

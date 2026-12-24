@@ -1,0 +1,13 @@
+.git
+.gitignore
+.vs
+.idea
+**/bin
+**/obj
+tests
+nginx
+docker-compose*.yml
+Dockerfile
+.dockerignore
+*.md
+*.user
