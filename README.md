@@ -7,20 +7,26 @@
 ## Архитектура
 
 ```mermaid
-flowchart LR
-    phone["Телефон · Wi-Fi"] --> relay["Windows<br/>relay.ps1<br/>:8081"]
-    relay -->|"PROXY protocol<br/>127.0.0.1:8082"| nginx
-    excel["Excel"] -->|"Форма импорта"| admin["Диспетчер<br/>localhost:8080"]
-    admin --> nginx
+flowchart TB
+    dispatcher(["Диспетчер · компьютер"]) --> gateway["nginx · передача IP клиента"]
+    buyer(["Покупатель · телефон"]) --> gateway
 
-    subgraph compose["Docker Compose"]
-        nginx["nginx<br/>Фильтр IP"] -->|"X-Forwarded-For"| app["app:8080<br/>ASP.NET Core MVC<br/>.NET 10"]
-        app -->|"Npgsql"| db[("db:5432<br/>PostgreSQL 17")]
+    subgraph app["Сервис доставки · ASP.NET Core MVC (.NET 10)"]
+        access{"Какая роль у IP-адреса?"}
+        access -->|Администратор| upload["Импорт Excel<br/>Проверка строк и отчёт"]
+        access -->|Администратор| schedule["Диспетчерская<br/>Назначение курьеров<br/>и перенос между слотами"]
+        access -->|Клиент| orders["Мои заказы<br/>Время доставки, курьер<br/>и статус заказа"]
     end
+
+    gateway --> access
+    upload & schedule & orders --> db[("PostgreSQL 17<br/>Заказы, слоты, курьеры,<br/>доступ по IP и журнал действий")]
 ```
 
-На Windows скрипт `relay.ps1` передаёт nginx реальный IP телефона. На Linux телефон подключается
-к nginx напрямую через порт `8081`. Приложение определяет роль по IP и записывает результат запроса в журнал.
+Docker Compose запускает nginx, приложение и PostgreSQL. Диспетчер работает через `localhost:8080`,
+покупатель — через порт `8081` компьютера. На Windows скрипт `relay.ps1` сохраняет IP телефона при передаче запроса в nginx.
+
+Администратор привязывает IP телефона к имени покупателя. По этой привязке приложение выбирает заказы
+для показа на телефоне. Если доступ запрещён или истёк, приложение возвращает 403 и записывает причину в журнал.
 
 ## Запуск с нуля
 
