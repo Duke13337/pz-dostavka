@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.12" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
@@ -20,10 +21,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Delivery.Core\Delivery.Core.csproj" />
+    <ProjectReference Include="..\..\src\Delivery.Web\Delivery.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Content Include="..\..\data\Вариант-03-Доставка.xlsx" Link="TestData\Вариант-03-Доставка.xlsx" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\data\Вариант-03-Доставка.xlsx" Link="App_Data\Вариант-03-Доставка.xlsx" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

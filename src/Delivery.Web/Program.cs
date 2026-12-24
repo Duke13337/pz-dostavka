@@ -16,22 +16,28 @@ builder.Services.AddScoped<ClientContext>();
 builder.Services.AddScoped<IpAccessFilter>();
 
 // За прокси (nginx) реальный IP клиента приходит в X-Forwarded-For / X-Forwarded-Proto.
-// Заголовкам доверяем только от явно перечисленных прокси (ReverseProxy:KnownProxies),
-// иначе прямой запрос с подделанным X-Forwarded-For игнорируется.
-var knownProxies = builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [];
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
+// Заголовкам доверяем только от явно перечисленных прокси (ReverseProxy:KnownProxies).
+// Важно: если KnownProxies и KnownIPNetworks пусты, ForwardedHeadersMiddleware ASP.NET
+// считает доверенным любой адрес, поэтому без списка прокси middleware не подключаем вовсе.
+var knownProxies = (builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [])
+    .Select(value => IPAddress.TryParse(value?.Trim(), out var address) ? address : null)
+    .Where(address => address is not null)
+    .Select(address => address!)
+    .ToArray();
+
+if (knownProxies.Length > 0)
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.KnownProxies.Clear();
-    options.KnownIPNetworks.Clear();
-    foreach (var value in knownProxies)
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
-        if (IPAddress.TryParse(value?.Trim(), out var address))
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        foreach (var address in knownProxies)
         {
             options.KnownProxies.Add(address);
         }
-    }
-});
+    });
+}
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Не задана строка подключения ConnectionStrings:Default.");
@@ -58,7 +64,11 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseForwardedHeaders();
+if (knownProxies.Length > 0)
+{
+    app.UseForwardedHeaders();
+}
+
 app.UseHttpsRedirection();
 app.UseRouting();
 
@@ -75,3 +85,8 @@ app.MapControllerRoute(
 
 
 app.Run();
+
+/// <summary>Точка входа приложения, доступная интеграционным тестам (WebApplicationFactory&lt;Program&gt;).</summary>
+public partial class Program
+{
+}

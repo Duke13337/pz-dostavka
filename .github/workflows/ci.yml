@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Сборка и тесты
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: delivery_test
+          POSTGRES_USER: delivery
+          POSTGRES_PASSWORD: delivery_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U delivery -d delivery_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Получить код
+        uses: actions/checkout@v4
+
+      - name: Установить .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Восстановить зависимости
+        run: dotnet restore Delivery.sln
+
+      - name: Собрать решение
+        run: dotnet build Delivery.sln --no-restore --configuration Release
+
+      - name: Запустить тесты
+        env:
+          DELIVERY_TEST_CONNECTION: "Host=localhost;Port=5432;Database=delivery_test;Username=delivery;Password=delivery_test_password"
+        run: dotnet test Delivery.sln --no-build --configuration Release --logger "console;verbosity=normal"
