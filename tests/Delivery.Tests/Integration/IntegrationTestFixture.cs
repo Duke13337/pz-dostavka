@@ -79,6 +79,10 @@ public sealed class IntegrationTestFixture : IAsyncLifetime
                 $"В строке подключения {ConnectionStringEnvironmentVariable} не указана база данных.");
         }
 
+        if (!database.EndsWith("_test", StringComparison.OrdinalIgnoreCase) &&
+            !database.EndsWith("_tests", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Для пересоздания нужна отдельная БД с суффиксом _test или _tests.");
+
         // Подключаемся к служебной БД postgres, чтобы пересоздать тестовую БД с нуля.
         builder.Database = "postgres";
         builder.Pooling = false;

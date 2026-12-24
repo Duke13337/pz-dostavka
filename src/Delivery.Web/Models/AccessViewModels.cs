@@ -38,6 +38,8 @@ public sealed class AccessIndexViewModel
 {
     public required IReadOnlyList<AccessEntryRowViewModel> Entries { get; init; }
 
+    public required IReadOnlyList<string> Clients { get; init; }
+
     public required string CurrentIp { get; init; }
 
     public int ActiveCount => Entries.Count(e => e.Decision.IsAllowed);

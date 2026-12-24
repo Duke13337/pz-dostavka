@@ -68,7 +68,9 @@ public sealed class AuditLogMiddleware
             var statusCode = failedWithException
                 ? StatusCodes.Status500InternalServerError
                 : context.Response.StatusCode;
-            var result = AuditResultClassifier.Classify(statusCode);
+            // Ошибка HTTP всегда приоритетнее сообщения формы.
+            var operation = statusCode < 400 ? context.Features.Get<OperationAudit>() : null;
+            var result = operation?.Result ?? AuditResultClassifier.Classify(statusCode);
             var path = (context.Request.Path.Value ?? "/") + context.Request.QueryString.Value;
 
             string actionTitle;
@@ -93,7 +95,7 @@ public sealed class AuditLogMiddleware
                 Action = Truncate(actionTitle, MaxActionLength),
                 Result = result,
                 StatusCode = statusCode,
-                Details = TruncateOrNull(BuildDetails(statusCode, client), MaxDetailsLength),
+                Details = TruncateOrNull(operation?.Details ?? BuildDetails(statusCode, client), MaxDetailsLength),
             };
 
             await using var scope = _scopeFactory.CreateAsyncScope();

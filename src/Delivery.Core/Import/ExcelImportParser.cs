@@ -48,15 +48,22 @@ public sealed partial class ExcelImportParser
             var slotsOutcome = ParseSlots(RequireSheet(workbook, SlotsSheet));
             var couriersOutcome = ParseCouriers(RequireSheet(workbook, CouriersSheet));
             var ordersOutcome = ParseOrders(RequireSheet(workbook, OrdersSheet), slotsOutcome.Items, couriersOutcome.Items);
-            var ipOutcome = ParseIpEntries(RequireSheet(workbook, IpSheet), now);
+
+            // Лист «IP-доступ» необязателен: вариант требует импортировать три листа (заказы, курьеры, слоты),
+            // а список доступа может вестись администратором вручную или приходить вместе с демо-файлом.
+            var ipSheet = FindOptionalSheet(workbook, IpSheet);
+            var ipOutcome = ipSheet is null ? new SheetOutcome<IpAccessEntry>() : ParseIpEntries(ipSheet, now);
 
             var sheetStats = new List<ImportSheetStats>
             {
                 BuildStats(OrdersSheet, ordersOutcome),
                 BuildStats(CouriersSheet, couriersOutcome),
                 BuildStats(SlotsSheet, slotsOutcome),
-                BuildStats(IpSheet, ipOutcome),
             };
+            if (ipSheet is not null)
+            {
+                sheetStats.Add(BuildStats(IpSheet, ipOutcome));
+            }
 
             var issues = new List<ImportIssue>();
             issues.AddRange(ordersOutcome.Issues);
@@ -102,9 +109,12 @@ public sealed partial class ExcelImportParser
 
     private static IXLWorksheet RequireSheet(XLWorkbook workbook, string name)
     {
-        var worksheet = workbook.Worksheets.FirstOrDefault(w => string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase));
+        var worksheet = FindOptionalSheet(workbook, name);
         return worksheet ?? throw new ImportFormatException($"В файле не найден обязательный лист «{name}».");
     }
+
+    private static IXLWorksheet? FindOptionalSheet(XLWorkbook workbook, string name) =>
+        workbook.Worksheets.FirstOrDefault(w => string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Находит строку заголовков по якорному столбцу и собирает карту «заголовок → номер столбца».</summary>
     private static TableLayout LocateTable(IXLWorksheet ws, string anchorHeader)

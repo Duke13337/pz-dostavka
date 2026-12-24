@@ -85,6 +85,7 @@ public class AppDbContext : DbContext
             e.HasKey(x => x.Id);
             e.Property(x => x.IpAddress).HasMaxLength(45).IsRequired();
             e.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ClientName).HasMaxLength(200);
             e.Property(x => x.Device).HasMaxLength(200);
             e.Property(x => x.Comment).HasMaxLength(500);
             e.HasIndex(x => x.IpAddress).IsUnique();

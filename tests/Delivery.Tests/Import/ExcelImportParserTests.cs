@@ -431,6 +431,45 @@ public class ExcelImportParserTests
     }
 
     [Fact]
+    public void ImportReservesCapacityOnlyForAcceptedRows()
+    {
+        using var stream = TestWorkbooks.Build(
+            slots: [Slot("С-1", "2026-12-22", "09:00", "12:00", "Центр", 2)],
+            couriers: [Courier("К-1", "Центр", 1)],
+            orders: [
+                Order("З-1", "Центр", "С-1", "К-1"),
+                Order("З-2", "Центр", "С-1", "К-1"),
+                Order("З-3", "Центр", "С-1", null),
+                Order("З-4", "Центр", "С-1", null),
+            ], includeIp: false);
+        var result = Parse(stream);
+        Assert.Equal(new[] { "З-1", "З-3" }, result.Orders.Select(o => o.Id));
+        Assert.Contains(result.Issues, i => i.Code == ImportIssueCodes.CourierFull && i.EntityId == "З-2");
+        Assert.Contains(result.Issues, i => i.Code == ImportIssueCodes.SlotFull && i.EntityId == "З-4");
+    }
+
+    [Fact]
+    public void MissingIpSheet_ThreeSheetsFile_ImportsWithoutIpEntries()
+    {
+        using var stream = TestWorkbooks.Build(
+            slots: [Slot("С-201", "2026-12-22", "09:00", "12:00", "Центр", 4)],
+            couriers: [],
+            orders: [],
+            includeIp: false);
+
+        var result = Parse(stream);
+
+        Assert.Empty(result.IpAccessEntries);
+        Assert.Equal(3, result.SheetStats.Count);
+        Assert.DoesNotContain(result.SheetStats, s => s.Sheet == "IP-доступ");
+        var slot = Assert.Single(result.Slots);
+        Assert.Equal("С-201", slot.Id);
+        Assert.Equal(1, result.TotalRows);
+        Assert.Equal(1, result.AcceptedRows);
+        Assert.Empty(result.Issues);
+    }
+
+    [Fact]
     public void GarbageStream_ThrowsImportFormatException()
     {
         using var stream = new MemoryStream("это не Excel"u8.ToArray());

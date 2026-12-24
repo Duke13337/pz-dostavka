@@ -58,7 +58,7 @@ public class ImportController : Controller
                 var demoPath = Path.Combine(AppContext.BaseDirectory, "App_Data", DemoFileName);
                 if (!System.IO.File.Exists(demoPath))
                 {
-                    TempData["ImportError"] = $"Демо-файл «{DemoFileName}» не найден рядом с приложением.";
+                    this.Report("ImportError", $"Демо-файл «{DemoFileName}» не найден рядом с приложением.");
                     return RedirectToAction(nameof(Index));
                 }
 
@@ -69,19 +69,19 @@ public class ImportController : Controller
             {
                 if (file is null || file.Length == 0)
                 {
-                    TempData["ImportError"] = "Выберите файл Excel (.xlsx) для импорта.";
+                    this.Report("ImportError", "Выберите файл Excel (.xlsx) для импорта.");
                     return RedirectToAction(nameof(Index));
                 }
 
                 if (!string.Equals(Path.GetExtension(file.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
                 {
-                    TempData["ImportError"] = "Поддерживаются только файлы Excel в формате .xlsx.";
+                    this.Report("ImportError", "Поддерживаются только файлы Excel в формате .xlsx.");
                     return RedirectToAction(nameof(Index));
                 }
 
                 if (file.Length > MaxFileSizeBytes)
                 {
-                    TempData["ImportError"] = "Файл больше 10 МБ — уменьшите его и повторите импорт.";
+                    this.Report("ImportError", "Файл больше 10 МБ — уменьшите его и повторите импорт.");
                     return RedirectToAction(nameof(Index));
                 }
 
@@ -93,20 +93,19 @@ public class ImportController : Controller
             {
                 var ip = _client.IpAddress;
                 var run = await _importService.ImportAsync(stream, fileName, ip, cancellationToken);
-                TempData["ImportSuccess"] =
-                    $"Импорт «{run.FileName}» завершён: принято {run.AcceptedRows} из {run.TotalRows} строк, ошибок — {run.ErrorCount}, конфликтов — {run.ConflictCount}.";
+                this.Report("ImportSuccess", $"Импорт «{run.FileName}» завершён: принято {run.AcceptedRows} из {run.TotalRows} строк, строк с ошибками — {run.ErrorCount}, строк с конфликтами — {run.ConflictCount}.", success: true);
                 return RedirectToAction(nameof(Details), new { id = run.Id });
             }
         }
         catch (ImportFormatException ex)
         {
-            TempData["ImportError"] = ex.Message;
+            this.Report("ImportError", ex.Message);
             return RedirectToAction(nameof(Index));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка импорта файла {FileName}", useDemo ? DemoFileName : file?.FileName);
-            TempData["ImportError"] = "Не удалось выполнить импорт: " + ex.Message;
+            this.Report("ImportError", "Не удалось сохранить импорт. Проверьте журнал приложения.");
             return RedirectToAction(nameof(Index));
         }
     }

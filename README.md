@@ -8,25 +8,30 @@ IP-доступа, проверяет строки и конфликты до з
 разделяет покупательскую (телефон) и диспетчерскую (ВМ/хост) зоны по IP-адресу,
 позволяет управлять белым списком IP с TTL и ведёт аудит-журнал всех запросов с фильтром.
 
-- Протокол экспериментов (подмена `X-Forwarded-For`, смена IP телефона, relay):
-  [`docs/experiments.md`](docs/experiments.md)
+- [Запуск и проверка перед защитой](docs/quick-check.md)
+- Как всё работает и почему: [`docs/how-it-works.md`](docs/how-it-works.md)
+- Сценарий защиты с репликами и таймингом: [`docs/defense-script.md`](docs/defense-script.md)
 - Материалы и шпаргалка к защите: [`docs/defense.md`](docs/defense.md)
+- Протокол и выводы экспериментов (подмена `X-Forwarded-For`, смена IP телефона, relay):
+  [`docs/experiments.md`](docs/experiments.md)
+- Скриншот отчёта импорта (2 конфликта, 1 ошибка слота):
+  [`docs/screenshots/import-report.png`](docs/screenshots/import-report.png)
 - Демо-файл варианта: [`data/Вариант-03-Доставка.xlsx`](data/Вариант-03-Доставка.xlsx)
 
 ## Возможности
 
 | Блок | Что сделано | Где в коде |
 |---|---|---|
-| Импорт Excel | Листы «Заказы», «Курьеры», «Слоты», «IP-доступ»; валидация форматов, обязательных полей, дублей и ссылок; построчный отчёт по листам и замечаниям; строки с ошибками и конфликтами в БД не загружаются; импорт в одной транзакции | `src/Delivery.Core/Import/`, `Views/Import/` |
+| Импорт Excel | Обязательные листы «Заказы», «Курьеры», «Слоты» и необязательный «IP-доступ»; валидация форматов, обязательных полей, дублей и ссылок; построчный отчёт по листам и замечаниям; строки с ошибками и конфликтами в БД не загружаются; импорт в одной транзакции | `src/Delivery.Core/Import/`, `Views/Import/` |
 | CRUD и сценарии | Диспетчерская: назначение/снятие курьера, перенос заказа в другой слот, загрузка курьеров; покупательская страница «Мои заказы»: состав заказа, окно доставки, статус и имя курьера | `Services/DispatchService.cs`, `Controllers/DispatchController.cs`, `Controllers/MyOrdersController.cs` |
 | Конфликты до записи (фишка) | `ConflictService` без БД: пересечение окон курьера (полуинтервалы `[начало, конец)`), зоны заказа/курьера/слота, несуществующие слоты; список конфликтов возвращается до записи; при импорте — отчёт «конфликтов — 2 (строк — 3)» | `Services/ConflictService.cs`, `Services/ScheduleFormat.cs` |
 | Роли по IP | `IpAccessMiddleware` определяет роль, отдельный слой `IpAccessFilter` (`[RequireIpRole]`, `[AllowAnonymousIp]`) проверяет права; страница отказа 403; `/Access` — добавление, изменение роли/TTL, удаление IP; TTL привязки | `Security/`, `Services/IpAccessAdminService.cs` |
 | Аудит-журнал | Все запросы (кроме статики) пишутся в БД: IP, роль, метод, путь, действие, результат, статус, время, детали; `/Audit` — фильтры по IP, результату, роли, периоду, поиск, пагинация, сводка | `Security/AuditLogMiddleware.cs`, `Controllers/AuditController.cs`, `Views/Audit/` |
 | Docker + nginx | 3 сервиса (`db`, `app`, `nginx`); порт приложения не публикуется; `nginx` перезаписывает `X-Forwarded-For`/`X-Real-IP` реальным IP, второй слой — `deny 192.168.4.47` со своей 403-страницей; админский порт только на loopback | `docker-compose.yml`, `docker-compose.relay.yml`, `nginx/default.conf` |
-| CI | GitHub Actions на каждый push/PR: сборка Release и 88 тестов, включая 2 интеграционных на PostgreSQL | `.github/workflows/ci.yml` |
-| Тесты | 88 тестов: импорт Excel (13), IP-политика и нормализация адресов (27), конфликты и пересечения (11), аудит (34), smoke (1), интеграционные на PostgreSQL (2) | `tests/Delivery.Tests/` |
+| CI | GitHub Actions на каждый push/PR: сборка Release и 94 теста, включая 4 интеграционных на PostgreSQL | `.github/workflows/ci.yml` |
+| Тесты | 94 теста: импорт Excel (15), IP-политика и нормализация адресов (27), конфликты и пересечения (13), аудит (34), smoke (1), интеграционные на PostgreSQL (4) | `tests/Delivery.Tests/` |
 
-## Архитектура
+## Схема архитектуры
 
 ```text
   телефон (Windows + Docker Desktop) ──► relay.ps1 :8081 (хост) ── PROXY TCP4 ──┐
@@ -62,7 +67,7 @@ IP-доступа, проверяет строки и конфликты до з
 
 ### Схема базы данных
 
-Миграции EF Core (2 шт.) применяются при старте `DbInitializer`; если таблицы пусты,
+Миграции EF Core (3 шт.) применяются при старте `DbInitializer`; если таблицы пусты,
 выполняется стартовый импорт демо-файла. Все имена таблиц и столбцов — snake_case.
 
 | Таблица | Поля | Связи и ограничения |
@@ -70,7 +75,7 @@ IP-доступа, проверяет строки и конфликты до з
 | `slots` | `id` (PK, `С-N`), `date`, `start_time`, `end_time`, `zone`, `capacity` | `capacity > 0`, `end_time > start_time`; индекс `date` |
 | `couriers` | `id` (PK, `К-N`), `full_name`, `phone`, `transport`, `zone`, `capacity` | `capacity > 0`; индекс `zone` |
 | `orders` | `id` (PK, `З-N`), `client_name`, `address`, `zone`, `slot_id`, `courier_id`, `weight_kg(10,2)`, `amount(12,2)`, `status` (`New`/`Assembled`/`InTransit`/`Delivered`) | `slot_id → slots.id` (`RESTRICT`), `courier_id → couriers.id` (`SET NULL`); `weight_kg > 0`, `amount >= 0`; индексы `slot_id`, `courier_id`, `status` |
-| `ip_access_entries` | `id`, `ip_address`, `role` (`Admin`/`Client`/`Denied`), `device`, `comment`, `ttl_hours`, `created_at`, `expires_at`, `last_seen_at` | уникальный индекс `ip_address`; `ttl_hours IS NULL OR ttl_hours > 0` |
+| `ip_access_entries` | `id`, `ip_address`, `role` (`Admin`/`Client`/`Denied`), `client_name`, `device`, `comment`, `ttl_hours`, `created_at`, `expires_at`, `last_seen_at` | уникальный индекс `ip_address`; `ttl_hours IS NULL OR ttl_hours > 0` |
 | `import_runs` | `id`, `file_name`, `started_at`, `completed_at`, `imported_by_ip`, `total_rows`, `accepted_rows`, `error_count`, `conflict_count`, `sheet_stats_json` (`jsonb`) | индекс `started_at` |
 | `import_issues` | `id`, `import_run_id`, `sheet`, `row_number`, `entity_id`, `severity` (`Error`/`Conflict`), `code`, `message`, `related_entity_id` | `import_run_id → import_runs.id` (`CASCADE`); индексы `import_run_id`, `severity` |
 | `audit_logs` | `id` (bigint), `timestamp`, `ip_address`, `role`, `method`, `path`, `action`, `result` (`Success`/`Denied`/`Failed`), `status_code`, `details` | индексы `timestamp`, `ip_address`, `result` |
@@ -93,7 +98,7 @@ IP-доступа, проверяет строки и конфликты до з
 | Маршрут | Роль | Назначение |
 |---|---|---|
 | `/` | Admin, Client | Дашборд администратора (счётчики, последний импорт); клиента перенаправляет на `/MyOrders` |
-| `/MyOrders` (`?client=Имя`) | Client, Admin | Выбор покупателя (запоминается в cookie `delivery_client`), карточки заказов: состав, слот, статус «Курьер назначен»/«Курьер ещё не назначен», имя курьера |
+| `/MyOrders` (`?client=Имя`) | Client, Admin | Покупателя для телефона задаёт администратор в «Доступ по IP». Выбор имени в предпросмотре доступен администратору, карточки заказов: состав, слот, статус «Курьер назначен»/«Курьер ещё не назначен», имя курьера |
 | `/Dispatch`, `POST /Dispatch/Assign`, `POST /Dispatch/Move` | Admin | Диспетчерская: назначение/снятие курьера, перенос в другой слот, загрузка курьеров; конфликты возвращаются до записи в БД |
 | `/Import`, `POST /Import/Upload`, `/Import/Details/{id}` | Admin | Загрузка `.xlsx` (до 10 МБ) или демо-файла, отчёт об импорте |
 | `/Access`, `POST /Access/Add`, `/Access/Update`, `/Access/Delete` | Admin | Белый список IP: роль, устройство, комментарий, TTL 1…8760 ч (пусто — бессрочно); защита текущего IP от удаления и снятия роли |
@@ -105,7 +110,28 @@ TTL: при добавлении и при сохранении изменени
 окон курьера проверяется как пересечение полуинтервалов `[start, end)` в пределах одного дня
 (стык 12:00 конфликтом не считается).
 
-## Запуск
+### Привязка и лимиты
+
+После обновления откройте /Access. Для IP телефона выберите покупателя и сохраните запись.
+Пока привязки нет, телефон не получает список имён и заказов. Файл Excel не содержит ID клиента,
+поэтому заказы объединяются по точному ФИО. Полных тёзок учебный пример не различает.
+Повторный импорт сохраняет привязку, пока в заказах остаётся это имя и у адреса остаётся роль клиента.
+
+Вместимость слота учитывает все заказы. Вместимость курьера учитывает активные заказы за все даты,
+как в карточке загрузки. При импорте сначала исключаются ошибочные строки и пересечения окон,
+затем места заполняются по порядку строк. При переносе блокируется целевой слот до проверки и записи.
+
+## Развёртывание
+
+### Чистый клон
+
+```powershell
+git clone https://github.com/Duke13337/pz-dostavka.git
+cd pz-dostavka
+```
+
+Дальше — команды для Windows (Docker Desktop) или Linux (Docker Engine). После старта
+миграции и стартовый импорт демо-файла выполняются автоматически.
 
 ### Windows + Docker Desktop (реальный телефон в LAN)
 
@@ -117,7 +143,7 @@ Docker Desktop NAT-ит published-порты: запрос с телефона �
 без изоляции клиентов.
 
 ```powershell
-cd dostavka
+# из корня репозитория (папка pz-dostavka)
 docker compose -f docker-compose.yml -f docker-compose.relay.yml up -d --build
 
 # во втором окне (при запуске от администратора само добавит правило брандмауэра
@@ -198,14 +224,16 @@ dotnet run --project src\Delivery.Web
 слота ещё при разборе, а `courier_overlap` возникает у корректных строк, когда у курьера
 уже есть заказ на пересекающемся окне.
 
-Правила импорта: листы «Заказы», «Курьеры», «Слоты», «IP-доступ»; обязательные поля,
-форматы ID (`С-`, `К-`, `З-` + цифры), даты (`yyyy-MM-dd`, `dd.MM.yyyy` и др.), время
-(`ЧЧ:ММ`, `H:mm`), положительные вес/вместимость, неотрицательная сумма, статус из
-справочника; дубли ID; ссылки заказа на принятые слот и курьера; зоны; пересечения окон
-курьера. Ошибки — нарушение строки, конфликты — противоречие между строкой и справочником
-или другой строкой. При повторном импорте справочники и заказы заменяются, история
-запусков и отчётов остаётся; записи IP из файла обновляются, добавленные вручную по другим
-адресам — сохраняются. Весь импорт выполняется в одной транзакции.
+Правила импорта: обязательные листы «Заказы», «Курьеры», «Слоты»; лист «IP-доступ»
+необязателен — если его нет в файле, адреса, роли и сроки действия IP сохраняются (поэтому файл
+из одних трёх листов варианта тоже импортируется). Обязательные поля, форматы ID
+(`С-`, `К-`, `З-` + цифры), даты (`yyyy-MM-dd`, `dd.MM.yyyy` и др.), время (`ЧЧ:ММ`, `H:mm`),
+положительные вес/вместимость, неотрицательная сумма, статус из справочника; дубли ID;
+ссылки заказа на принятые слот и курьера; зоны; пересечения окон курьера. Ошибки —
+нарушение строки, конфликты — противоречие между строкой и справочником или другой строкой.
+При повторном импорте справочники и заказы заменяются, история запусков и отчётов остаётся;
+записи IP из файла обновляются, добавленные вручную по другим адресам — сохраняются.
+Весь импорт выполняется в одной транзакции.
 
 ## Аудит-журнал
 
@@ -214,6 +242,8 @@ dotnet run --project src\Delivery.Web
 с query, человекочитаемое действие (`AuditActionCatalog`), результат и HTTP-статус,
 детали отказа/ошибки. Классификация результата: `< 400` — `Success` (включая редиректы
 302), `401`/`403` — `Denied`, остальные `>= 400` — `Failed` (404, 400 антифоржери, 500).
+У форм результат операции уточняет `OperationAudit`. При HTTP 302 успешное назначение получает
+`Success`, отклонённое — `Failed` с кодом конфликта и причиной.
 Запись идёт в отдельном DI-скоупе в `finally`, так что сбой журналирования не ломает ответ,
 а отказы и исключения всё равно фиксируются.
 
@@ -223,7 +253,7 @@ dotnet run --project src\Delivery.Web
 ошибок, уникальных IP). Запросы, заблокированные на уровне nginx (`deny 192.168.4.47`),
 до приложения не доходят и в журнал не попадают — это второй слой фильтрации.
 
-## Runbook: «сменился IP телефона»
+## Runbook: что делать при смене IP
 
 Ситуация: телефон после перезагрузки/переподключения получил новый IP, которого нет в
 списке доступа.
@@ -234,9 +264,9 @@ dotnet run --project src\Delivery.Web
 2. Администратор на `http://localhost:8080/Audit` выбирает период «За последний час» и
    результат «Отказ» или вводит новый IP телефона в поле «IP-адрес» — находит свежие
    записи с этим IP.
-3. На `/Access` добавляет новый IP: роль `Клиент`, устройство «Телефон», TTL `24` ч (или
+3. На `/Access` добавляет новый IP: роль `Клиент`, покупатель «Ильина В. Г.», устройство «Телефон», TTL `24` ч (или
    пусто — бессрочно). Появится сообщение «IP-адрес «…» добавлен: роль «Клиент», TTL — 24 ч.».
-4. Телефон обновляет страницу: `/` → `302 /MyOrders` → «Мои заказы»; выбирает покупателя и
+4. Телефон обновляет страницу: `/` → `302 /MyOrders` → «Мои заказы»; автоматически
    видит заказы, статус «Курьер назначен» и имя курьера.
 5. Старую привязку в `/Access` удаляют кнопкой «Удалить» (после проверки новой). Со старого
    IP приходит `403` «IP-адрес отсутствует в списке доступа» и запись в журнал.
@@ -273,18 +303,26 @@ dotnet run --project src\Delivery.Web
 
 ## Тесты и CI
 
+В Windows с Docker Desktop и .NET 10 SDK запустите `powershell -NoProfile -File scripts/check.ps1`.
+Скрипт поднимает временный PostgreSQL и останавливает его после тестов.
+Для ручного запуска ниже нужна отдельная тестовая БД. Тесты пересоздают её целиком.
+Имя должно заканчиваться на `_test` или `_tests`.
+
+
 ```powershell
 dotnet build Delivery.sln -c Release
 dotnet test Delivery.sln -c Release
 ```
 
-- 88 тестов xUnit: 86 юнит-тестов (Excel-импорт 13, IP-политика и нормализация 27,
-  `ConflictService`/пересечения 11, аудит и классификация 34, smoke 1) и 2 интеграционных
+- 94 теста xUnit: 90 юнит-тестов (Excel-импорт 15, IP-политика и нормализация 27,
+  `ConflictService`/пересечения 13, аудит и классификация 34, smoke 1) и 4 интеграционных
   теста на настоящем PostgreSQL (`WebApplicationFactory<Program>` + `TestClientIpStartupFilter`):
   1. сквозной сценарий: отчёт импорта, счётчики, роли, отказ 403, защита от подмены
      `X-Forwarded-For`, аудит без записей с IP nginx;
   2. два диспетчера одновременно назначают одного курьера на пересекающиеся слоты —
      ровно одно назначение успешно, второй получает `courier_overlap`/`CourierBusy`.
+  3. два переноса претендуют на последнее место, проходит один.
+  4. журнал различает успешное и отклонённое назначения при одинаковом HTTP 302.
 - Интеграционные тесты пересоздают базу `delivery_test` на PostgreSQL. Строка подключения
   задаётся переменной `DELIVERY_TEST_CONNECTION` (по умолчанию
   `Host=localhost;Port=5432;Database=delivery_test;Username=delivery;Password=delivery_dev_password`).
@@ -296,6 +334,8 @@ dotnet test Delivery.sln -c Release
 
 ## Подготовка к защите
 
+Подробный разбор «как всё работает и почему» — [`docs/how-it-works.md`](docs/how-it-works.md).
+Пошаговый сценарий выступления с репликами — [`docs/defense-script.md`](docs/defense-script.md).
 Чек-лист демонстрации, ответы на вопросы варианта и разбор фрагментов кода —
 [`docs/defense.md`](docs/defense.md). Ключевые тезисы:
 
@@ -319,7 +359,7 @@ dostavka/
 ├─ src/
 │  ├─ Delivery.Core/               # домен, парсер Excel, EF Core, конфликты, IP-политика, аудит-классификатор
 │  │  ├─ Audit/                    # AuditActionCatalog, AuditResultClassifier
-│  │  ├─ Data/                     # AppDbContext, миграции (InitialCreate, AddImportRunSheetStats)
+│  │  ├─ Data/                     # AppDbContext, миграции (InitialCreate, AddImportRunSheetStats, BindClientToIp)
 │  │  ├─ Entities/                 # Slot, Courier, Order, IpAccessEntry, ImportRun, ImportIssue, AuditLog
 │  │  ├─ Import/                   # ExcelImportParser (+ .Slots/.Couriers/.Orders/.Ip), ImportService, коды замечаний
 │  │  ├─ Security/                 # IpAccessPolicy, IpAddressHelper
@@ -330,7 +370,7 @@ dostavka/
 │     ├─ Security/                 # IpAccessMiddleware, AuditLogMiddleware, IpAccessFilter, ClientContext
 │     ├─ Models/, Views/           # представления Bootstrap
 │     └─ Program.cs                # конвейер, DI, условный UseForwardedHeaders
-├─ tests/Delivery.Tests/           # 86 юнит + 2 интеграционных теста (xUnit)
+├─ tests/Delivery.Tests/           # 90 юнит + 4 интеграционных теста (xUnit)
 ├─ data/Вариант-03-Доставка.xlsx   # демо-файл варианта
 ├─ nginx/default.conf              # опубликованные порты, realip/PROXY protocol, deny, X-Forwarded-For
 ├─ scripts/relay.ps1               # PROXY-relay для Docker Desktop (Windows)
@@ -338,7 +378,10 @@ dostavka/
 ├─ docker-compose.yml              # db + app + nginx
 ├─ docker-compose.relay.yml        # override портов для Docker Desktop
 ├─ docs/experiments.md             # протокол экспериментов
+├─ docs/how-it-works.md            # подробный разбор: как всё работает и почему
+├─ docs/defense-script.md          # сценарий защиты: что показываю и что говорю
 ├─ docs/defense.md                 # материалы к защите
+├─ docs/screenshots/import-report.png  # скриншот отчёта импорта (2 конфликта, 1 ошибка слота)
 └─ .github/workflows/ci.yml        # CI: сборка и тесты на PostgreSQL
 ```
 
@@ -347,8 +390,7 @@ dostavka/
 - Пароль БД по умолчанию (`delivery_dev_password`) предназначен только для учебного
   локального стенда; в реальном окружении задайте `POSTGRES_PASSWORD`.
 - Демо-привязки `192.168.4.25` и `192.168.4.31` имеют TTL 24 ч: после истечения они дают
-  `403` «Срок действия привязки IP истёк» — продлите TTL в `/Access` или выполните
-  `down -v` для сброса к демо-состоянию.
+  `403` «Срок действия привязки IP истёк» — продлите TTL в `/Access` и выберите покупателя.
 - `docker compose … down -v` удаляет volume `pgdata` вместе с вручную добавленными IP и
   журналом; при следующем старте снова выполнится автоимпорт демо-файла.
 - `scripts/relay.ps1` рассчитан на демонстрационный стенд: держит соединение не дольше

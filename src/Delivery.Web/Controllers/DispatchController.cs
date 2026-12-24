@@ -81,18 +81,12 @@ public class DispatchController : Controller
     {
         if (string.IsNullOrWhiteSpace(orderId))
         {
-            TempData["DispatchError"] = "Не указан заказ для назначения курьера.";
+            this.Report("DispatchError", "Не указан заказ для назначения курьера.");
             return RedirectToAction(nameof(Index));
         }
 
         var outcome = await _dispatchService.AssignCourierAsync(orderId, courierId, cancellationToken);
-        if (!outcome.OrderFound)
-        {
-            SetConflict(outcome);
-            return RedirectToAction(nameof(Index));
-        }
-
-        if (outcome.HasConflicts)
+        if (!outcome.OrderFound || outcome.HasConflicts)
         {
             SetConflict(outcome);
             return RedirectToAction(nameof(Index));
@@ -100,9 +94,9 @@ public class DispatchController : Controller
 
         var order = outcome.Order!;
         var slot = outcome.Slot!;
-        TempData["DispatchSuccess"] = outcome.Courier is null
+        this.Report("DispatchSuccess", outcome.Courier is null
             ? $"Курьер снят с заказа «{order.Id}» (слот «{slot.Id}»)."
-            : $"Курьер «{outcome.Courier.Id}» назначен на заказ «{order.Id}» (слот «{slot.Id}», {ScheduleFormat.Window(slot)}).";
+            : $"Курьер «{outcome.Courier.Id}» назначен на заказ «{order.Id}» (слот «{slot.Id}», {ScheduleFormat.Window(slot)}).", success: true);
 
         return RedirectToAction(nameof(Index));
     }
@@ -113,7 +107,7 @@ public class DispatchController : Controller
     {
         if (string.IsNullOrWhiteSpace(orderId))
         {
-            TempData["DispatchError"] = "Не указан заказ для переноса.";
+            this.Report("DispatchError", "Не указан заказ для переноса.");
             return RedirectToAction(nameof(Index));
         }
 
@@ -126,18 +120,19 @@ public class DispatchController : Controller
 
         var order = outcome.Order!;
         var slot = outcome.Slot!;
-        TempData["DispatchSuccess"] = outcome.Applied
+        this.Report("DispatchSuccess", outcome.Applied
             ? $"Заказ «{order.Id}» перенесён в слот «{slot.Id}» ({ScheduleFormat.Window(slot)})."
-            : $"Заказ «{order.Id}» уже находится в слоте «{slot.Id}».";
+            : $"Заказ «{order.Id}» уже находится в слоте «{slot.Id}».", success: true);
 
         return RedirectToAction(nameof(Index));
     }
 
     private void SetConflict(AssignmentOutcome outcome)
     {
-        TempData["DispatchConflict"] = string.Join(
+        var prefix = outcome.Order is null ? "" : $"Заказ {outcome.Order.Id}. ";
+        this.Report("DispatchConflict", prefix + string.Join(
             "\n",
             outcome.Conflicts.Select(c =>
-                $"{ConflictService.Describe(c.Kind)} · {c.Code} — {c.Message}"));
+                $"{ConflictService.Describe(c.Kind)} · {c.Code} — {c.Message}")));
     }
 }

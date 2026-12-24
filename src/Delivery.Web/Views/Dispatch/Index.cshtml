@@ -1,5 +1,6 @@
 @model DispatchViewModel
 @{
+    var slotLoads = Model.Orders.GroupBy(o => o.SlotId).ToDictionary(g => g.Key, g => g.Count());
     ViewData["Title"] = "Диспетчерская";
 }
 
@@ -68,7 +69,7 @@ else
     </div>
     <p class="small text-muted">
         Загрузка показана по активным заказам (всё, кроме статуса «Доставлен») относительно вместимости курьера;
-        она справочная и не блокирует назначение. Конфликты «курьер занят» проверяются по пересечению окон до записи в БД.
+        при достижении лимита новые активные заказы назначить нельзя. В каждом слоте учитываются все заказы.
     </p>
 }
 
@@ -163,7 +164,7 @@ else
                                         @foreach (var item in Model.Slots)
                                         {
                                             <option value="@item.Id" selected="@(string.Equals(item.Id, slot.Id, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
-                                                @item.Id · @item.Zone · @ScheduleFormat.Window(item)
+                                                @item.Id · @item.Zone · @ScheduleFormat.Window(item) · занято @slotLoads.GetValueOrDefault(item.Id)/@item.Capacity
                                             </option>
                                         }
                                     </select>

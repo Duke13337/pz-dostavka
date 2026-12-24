@@ -31,6 +31,7 @@ public sealed class IpAccessAdminService
         string? device,
         string? comment,
         int? ttlHours,
+        string? clientName,
         CancellationToken cancellationToken = default)
     {
         if (!IpAddressHelper.TryParseIpv4(ipAddress, out var canonicalIp))
@@ -60,11 +61,16 @@ public sealed class IpAccessAdminService
             return Fail($"IP-адрес «{canonicalIp}» уже есть в списке доступа — измените его роль или TTL в таблице.");
         }
 
+        var buyer = role == IpRole.Client ? NormalizeText(clientName) : null;
+        if (buyer is not null && !await _db.Orders.AnyAsync(o => o.ClientName == buyer, cancellationToken))
+            return Fail("Покупатель отсутствует в текущем списке заказов.");
+
         var now = _timeProvider.GetUtcNow();
         var entry = new IpAccessEntry
         {
             IpAddress = canonicalIp,
             Role = role,
+            ClientName = buyer,
             Device = deviceValue,
             Comment = commentValue,
             TtlHours = ttlHours,
@@ -83,6 +89,7 @@ public sealed class IpAccessAdminService
         int id,
         IpRole role,
         int? ttlHours,
+        string? clientName,
         string? currentIp,
         CancellationToken cancellationToken = default)
     {
@@ -107,8 +114,13 @@ public sealed class IpAccessAdminService
             return Fail("Нельзя снять роль «Администратор» с текущего IP-адреса — это заблокирует доступ к панели управления.");
         }
 
+        var buyer = role == IpRole.Client ? NormalizeText(clientName) : null;
+        if (buyer is not null && !await _db.Orders.AnyAsync(o => o.ClientName == buyer, cancellationToken))
+            return Fail("Покупатель отсутствует в текущем списке заказов.");
+
         var now = _timeProvider.GetUtcNow();
         entry.Role = role;
+        entry.ClientName = buyer;
         entry.TtlHours = ttlHours;
         entry.ExpiresAt = ExpiresAt(now, ttlHours);
         await _db.SaveChangesAsync(cancellationToken);

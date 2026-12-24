@@ -54,6 +54,34 @@ public class ConflictServiceTests
         service.CheckAssignment(order.Id, order.Zone, courierId, slotId, slots, couriers, orders);
 
     [Fact]
+    public void MovingToFullSlotIsRejectedButCurrentOrderCanStay()
+    {
+        var slot = Slot("С-301", "Север", "09:00", "12:00");
+        slot.Capacity = 1;
+        var existing = Order("З-1", "Север", slot.Id, null);
+        var moving = Order("З-2", "Север", "С-302", null);
+        var rejected = Check(_service, moving, null, slot.Id, [slot], [], [existing, moving]);
+        Assert.Equal(ConflictKind.SlotFull, Assert.Single(rejected.Conflicts).Kind);
+        Assert.False(Check(_service, existing, null, slot.Id, [slot], [], [existing, moving]).HasConflicts);
+    }
+
+    [Fact]
+    public void CourierCapacityCountsOnlyActiveOrdersAndExcludesCurrentOrder()
+    {
+        var slot = Slot("С-201", "Центр", "09:00", "12:00");
+        var courier = Courier("К-1", "Центр", 1);
+        var existing = Order("З-1", "Центр", slot.Id, courier.Id);
+        var target = Order("З-2", "Центр", slot.Id, null);
+        AssignmentCheckResult Assign(Order order) =>
+            Check(_service, order, courier.Id, slot.Id, [slot], [courier], [existing, target]);
+
+        Assert.Equal(ConflictKind.CourierFull, Assert.Single(Assign(target).Conflicts).Kind);
+        Assert.False(Assign(existing).HasConflicts);
+        existing.Status = OrderStatus.Delivered;
+        Assert.False(Assign(target).HasConflicts);
+    }
+
+    [Fact]
     public void FreeCourier_WithMatchingZone_IsAssignedWithoutConflicts()
     {
         var slots = new[] { Slot("С-203", "Центр", "11:00", "14:00") };

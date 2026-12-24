@@ -53,6 +53,8 @@ public class AccessController : Controller
         return View(new AccessIndexViewModel
         {
             Entries = rows,
+            Clients = await _db.Orders.Select(o => o.ClientName)
+                .Distinct().OrderBy(name => name).ToListAsync(cancellationToken),
             CurrentIp = _client.IpAddress,
         });
     }
@@ -65,21 +67,22 @@ public class AccessController : Controller
         string? device,
         string? comment,
         string? ttlHours,
+        string? clientName,
         CancellationToken cancellationToken)
     {
         if (!TryParseRole(role, out var parsedRole))
         {
-            TempData["AccessError"] = "Выберите роль: Администратор, Клиент или Запрещён.";
+            this.Report("AccessError", "Выберите роль: Администратор, Клиент или Запрещён.");
             return RedirectToAction(nameof(Index));
         }
 
         if (!TryParseTtl(ttlHours, out var ttl, out var ttlError))
         {
-            TempData["AccessError"] = ttlError;
+            this.Report("AccessError", ttlError);
             return RedirectToAction(nameof(Index));
         }
 
-        var result = await _accessService.AddAsync(ipAddress, parsedRole, device, comment, ttl, cancellationToken);
+        var result = await _accessService.AddAsync(ipAddress, parsedRole, device, comment, ttl, clientName, cancellationToken);
         SetResult(result);
         return RedirectToAction(nameof(Index));
     }
@@ -90,21 +93,22 @@ public class AccessController : Controller
         int id,
         string? role,
         string? ttlHours,
+        string? clientName,
         CancellationToken cancellationToken)
     {
         if (!TryParseRole(role, out var parsedRole))
         {
-            TempData["AccessError"] = "Выберите роль: Администратор, Клиент или Запрещён.";
+            this.Report("AccessError", "Выберите роль: Администратор, Клиент или Запрещён.");
             return RedirectToAction(nameof(Index));
         }
 
         if (!TryParseTtl(ttlHours, out var ttl, out var ttlError))
         {
-            TempData["AccessError"] = ttlError;
+            this.Report("AccessError", ttlError);
             return RedirectToAction(nameof(Index));
         }
 
-        var result = await _accessService.UpdateAsync(id, parsedRole, ttl, _client.IpAddress, cancellationToken);
+        var result = await _accessService.UpdateAsync(id, parsedRole, ttl, clientName, _client.IpAddress, cancellationToken);
         SetResult(result);
         return RedirectToAction(nameof(Index));
     }
@@ -119,7 +123,7 @@ public class AccessController : Controller
     }
 
     private void SetResult(AccessOperationResult result) =>
-        TempData[result.Success ? "AccessSuccess" : "AccessError"] = result.Message;
+        this.Report(result.Success ? "AccessSuccess" : "AccessError", result.Message, result.Success);
 
     private static bool TryParseRole(string? text, out IpRole role)
     {
@@ -146,10 +150,10 @@ public class AccessController : Controller
         }
     }
 
-    private static bool TryParseTtl(string? text, out int? ttl, out string? error)
+    private static bool TryParseTtl(string? text, out int? ttl, out string error)
     {
         ttl = null;
-        error = null;
+        error = string.Empty;
         if (string.IsNullOrWhiteSpace(text)) return true;
 
         if (!int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var value) ||

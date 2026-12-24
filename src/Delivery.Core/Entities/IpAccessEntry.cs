@@ -9,6 +9,9 @@ public class IpAccessEntry
 
     public IpRole Role { get; set; }
 
+    /// <summary>Покупатель из Excel, которого администратор привязал к телефону.</summary>
+    public string? ClientName { get; set; }
+
     public string? Device { get; set; }
 
     public string? Comment { get; set; }

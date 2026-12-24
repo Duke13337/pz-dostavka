@@ -10,12 +10,13 @@ namespace Delivery.Web.Controllers;
 [RequireIpRole(IpRole.Client, IpRole.Admin)]
 public class MyOrdersController : Controller
 {
-    private const string ClientCookieName = "delivery_client";
     private readonly AppDbContext _db;
+    private readonly ClientContext _client;
 
-    public MyOrdersController(AppDbContext db)
+    public MyOrdersController(AppDbContext db, ClientContext clientContext)
     {
         _db = db;
+        _client = clientContext;
     }
 
     [HttpGet]
@@ -23,38 +24,16 @@ public class MyOrdersController : Controller
         [FromQuery(Name = "client")] string? client,
         CancellationToken cancellationToken)
     {
-        var clients = await _db.Orders
-            .AsNoTracking()
-            .Select(o => o.ClientName)
-            .Distinct()
-            .OrderBy(name => name)
-            .ToListAsync(cancellationToken);
-
-        string? selected = null;
+        // Для телефона источник имени только один — привязка, сохранённая администратором.
+        var selected = _client.Entry?.ClientName;
+        var clients = new List<string>();
         string? unknown = null;
-
-        if (!string.IsNullOrWhiteSpace(client))
+        if (_client.IsAdmin)
         {
-            var requested = client.Trim();
-            selected = clients.FirstOrDefault(name => string.Equals(name, requested, StringComparison.OrdinalIgnoreCase));
-            if (selected is null)
-            {
-                unknown = requested;
-            }
-            else
-            {
-                Response.Cookies.Append(ClientCookieName, selected, new CookieOptions
-                {
-                    HttpOnly = true,
-                    IsEssential = true,
-                    SameSite = SameSiteMode.Lax,
-                    MaxAge = TimeSpan.FromDays(30),
-                });
-            }
-        }
-        else if (Request.Cookies.TryGetValue(ClientCookieName, out var saved) && !string.IsNullOrWhiteSpace(saved))
-        {
-            selected = clients.FirstOrDefault(name => string.Equals(name, saved, StringComparison.OrdinalIgnoreCase));
+            clients = await _db.Orders.Select(o => o.ClientName)
+                .Distinct().OrderBy(name => name).ToListAsync(cancellationToken);
+            selected = clients.FirstOrDefault(name => name == client?.Trim());
+            if (selected is null && !string.IsNullOrWhiteSpace(client)) unknown = client.Trim();
         }
 
         var orderRows = new List<ClientOrderViewModel>();

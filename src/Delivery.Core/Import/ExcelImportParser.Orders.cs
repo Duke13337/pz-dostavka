@@ -212,9 +212,26 @@ public sealed partial class ExcelImportParser
             conflictedRows.Add(second.RowNumber);
         }
 
+        // 7. Распределяем оставшиеся места по порядку строк, исключая уже отклонённые заказы.
+        var slotLoads = new Dictionary<string, int>();
+        var courierLoads = new Dictionary<string, int>();
         foreach (var candidate in accepted)
         {
-            if (!conflictedRows.Contains(candidate.RowNumber)) outcome.Items.Add(candidate.Order);
+            if (conflictedRows.Contains(candidate.RowNumber)) continue;
+            var order = candidate.Order;
+            var slotLoad = slotLoads.GetValueOrDefault(order.SlotId);
+            var courierLoad = order.CourierId is null ? 0 : courierLoads.GetValueOrDefault(order.CourierId);
+            var capacityIssues = ConflictService.CheckCapacity(
+                candidate.Slot!, slotLoad, candidate.Courier, courierLoad, order.Status);
+            foreach (var issue in capacityIssues)
+                outcome.Issues.Add(Issue(ws.Name, candidate.RowNumber, order.Id, issue.Severity,
+                    issue.Code, issue.Message, issue.RelatedEntityId));
+            if (capacityIssues.Count != 0) continue;
+
+            outcome.Items.Add(order);
+            slotLoads[order.SlotId] = slotLoad + 1;
+            if (order.CourierId is not null && order.Status != OrderStatus.Delivered)
+                courierLoads[order.CourierId] = courierLoad + 1;
         }
 
         return outcome;

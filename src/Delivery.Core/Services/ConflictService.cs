@@ -10,6 +10,8 @@ public enum ConflictKind
     CourierNotFound,
     OrderNotFound,
     CourierBusy,
+    SlotFull,
+    CourierFull,
     OrderZoneMismatch,
     CourierZoneMismatch,
 }
@@ -21,8 +23,9 @@ public sealed record Conflict(
     string Message,
     string? RelatedEntityId = null)
 {
-    /// <summary>Для отчёта импорта: занятость курьера и зона курьера — конфликт, остальное — ошибка строки.</summary>
+    /// <summary>Для отчёта импорта: занятость, лимиты и зона курьера — конфликты, остальное — ошибка строки.</summary>
     public ImportIssueSeverity Severity => Kind is ConflictKind.CourierBusy or ConflictKind.CourierZoneMismatch
+        or ConflictKind.SlotFull or ConflictKind.CourierFull
         ? ImportIssueSeverity.Conflict
         : ImportIssueSeverity.Error;
 }
@@ -60,11 +63,27 @@ public sealed class ConflictService
         ConflictKind.SlotNotFound => "Слот не существует",
         ConflictKind.CourierNotFound => "Курьер не найден",
         ConflictKind.OrderNotFound => "Заказ не найден",
+        ConflictKind.SlotFull => ImportIssueCodes.Describe(ImportIssueCodes.SlotFull),
+        ConflictKind.CourierFull => ImportIssueCodes.Describe(ImportIssueCodes.CourierFull),
         ConflictKind.CourierBusy => "Курьер занят",
         ConflictKind.OrderZoneMismatch => "Зона заказа не совпадает",
         ConflictKind.CourierZoneMismatch => "Зона курьера не совпадает",
         _ => kind.ToString(),
     };
+
+    // В слоте считаем все заказы, у курьера — только активные, как в диспетчерской.
+    public static IReadOnlyList<Conflict> CheckCapacity(
+        Slot slot, int slotLoad, Courier? courier, int courierLoad, OrderStatus status)
+    {
+        var issues = new List<Conflict>();
+        if (slotLoad >= slot.Capacity)
+            issues.Add(new Conflict(ConflictKind.SlotFull, ImportIssueCodes.SlotFull,
+                $"В слоте «{slot.Id}» уже {slotLoad} из {slot.Capacity} заказов.", slot.Id));
+        if (courier is not null && status != OrderStatus.Delivered && courierLoad >= courier.Capacity)
+            issues.Add(new Conflict(ConflictKind.CourierFull, ImportIssueCodes.CourierFull,
+                $"У курьера «{courier.Id}» уже {courierLoad} из {courier.Capacity} активных заказов.", courier.Id));
+        return issues;
+    }
 
     /// <summary>Проверка зон строки импорта: заказ ↔ слот (ошибка) и курьер ↔ слот (конфликт).</summary>
     public IReadOnlyList<Conflict> CheckImportZones(string orderZone, Slot slot, Courier? courier)
@@ -211,6 +230,16 @@ public sealed class ConflictService
                 $"Курьер «{courier.Id}» обслуживает зону «{courier.Zone}», а слот «{slot.Id}» относится к зоне «{slot.Zone}».",
                 slot.Id));
             hasZoneIssue = true;
+        }
+
+        if (!hasZoneIssue)
+        {
+            var current = orders.FirstOrDefault(o => string.Equals(o.Id, orderId, StringComparison.OrdinalIgnoreCase));
+            var others = orders.Where(o => !string.Equals(o.Id, orderId, StringComparison.OrdinalIgnoreCase));
+            var slotLoad = others.Count(o => string.Equals(o.SlotId, slot.Id, StringComparison.OrdinalIgnoreCase));
+            var courierLoad = courier is null ? 0 : others.Count(o => o.Status != OrderStatus.Delivered &&
+                string.Equals(o.CourierId, courier.Id, StringComparison.OrdinalIgnoreCase));
+            conflicts.AddRange(CheckCapacity(slot, slotLoad, courier, courierLoad, current?.Status ?? OrderStatus.New));
         }
 
         // Строки с несовпадением зоны отсекаются по зоне до проверки «курьер занят» (как при импорте).

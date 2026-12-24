@@ -128,6 +128,13 @@
                                     <input type="number" name="ttlHours" min="1" max="@IpAccessAdminService.MaxTtlHours"
                                            value="@(entry.TtlHours?.ToString() ?? "")" placeholder="TTL, ч"
                                            class="form-control form-control-sm access-ttl-input" aria-label="TTL для @entry.IpAddress" />
+                                    <select name="clientName" class="form-select form-select-sm w-auto" aria-label="Покупатель для @entry.IpAddress">
+                                        <option value="">Без привязки к покупателю</option>
+                                        @foreach (var name in Model.Clients)
+                                        {
+                                            <option value="@name" selected="@(entry.ClientName == name)">@name</option>
+                                        }
+                                    </select>
                                     <button type="submit" class="btn btn-sm btn-outline-primary">Сохранить</button>
                                 </form>
                                 <form asp-action="Delete" method="post"
@@ -186,6 +193,16 @@
                 <input id="add-ttl" type="number" name="ttlHours" min="1" max="@IpAccessAdminService.MaxTtlHours"
                        class="form-control" placeholder="—" />
             </div>
+            <div class="col-md-4">
+                <label for="add-buyer" class="form-label">Покупатель для роли «Клиент»</label>
+                <select id="add-buyer" name="clientName" class="form-select">
+                    <option value="">Без привязки к покупателю</option>
+                    @foreach (var name in Model.Clients)
+                    {
+                        <option value="@name">@name</option>
+                    }
+                </select>
+            </div>
             <div class="col-md-2">
                 <button type="submit" class="btn btn-primary w-100">Добавить IP</button>
             </div>
@@ -194,7 +211,8 @@
 </div>
 
 <div class="alert alert-light border small mb-0" role="note">
-    <strong>Если у телефона сменился IP (DHCP):</strong> добавьте новый адрес телефона с ролью «Клиент» (при необходимости с TTL)
+    Клиент без привязки не видит заказов. Для привязки выберите покупателя и нажмите «Сохранить».
+    <strong>Если у телефона сменился IP (DHCP):</strong> добавьте новый адрес с ролью «Клиент» и тем же покупателем (при необходимости с TTL)
     и удалите старый. Старый адрес после смены станет для приложения чужим и получит отказ 403, пока снова не появится в списке.
     Привязки с истёкшим TTL перестают работать автоматически — продлите TTL в таблице или добавьте адрес заново.
 </div>

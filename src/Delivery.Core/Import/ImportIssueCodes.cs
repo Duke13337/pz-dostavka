@@ -10,6 +10,8 @@ public static class ImportIssueCodes
     public const string SlotNotFound = "slot_not_found";
     public const string CourierNotFound = "courier_not_found";
     public const string OrderNotFound = "order_not_found";
+    public const string SlotFull = "slot_full";
+    public const string CourierFull = "courier_full";
     public const string CourierOverlap = "courier_overlap";
     public const string CourierZoneMismatch = "courier_zone_mismatch";
     public const string OrderZoneMismatch = "order_zone_mismatch";
@@ -35,6 +37,8 @@ public static class ImportIssueCodes
     /// <summary>Человекочитаемое название вида замечания для отчёта импорта.</summary>
     public static string Describe(string code) => code switch
     {
+        SlotFull => "Слот заполнен",
+        CourierFull => "Курьер полностью загружен",
         CourierOverlap => "Курьер занят: пересечение окон",
         CourierZoneMismatch => "Зона курьера не совпадает с зоной слота",
         OrderZoneMismatch => "Зона заказа не совпадает с зоной слота",

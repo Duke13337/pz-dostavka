@@ -80,12 +80,23 @@ public sealed class ImportService
                     continue;
                 }
 
+                if (entry.Role != IpRole.Client) existing.ClientName = null;
                 existing.Role = entry.Role;
                 existing.Device = entry.Device;
                 existing.Comment = entry.Comment;
                 existing.TtlHours = entry.TtlHours;
                 existing.CreatedAt = entry.CreatedAt;
                 existing.ExpiresAt = entry.ExpiresAt;
+            }
+
+            // Если покупатель исчез из нового файла, старую привязку нужно подтвердить заново.
+            var names = parsed.Orders.Select(o => o.ClientName).ToHashSet(StringComparer.Ordinal);
+            var boundEntries = await _db.IpAccessEntries
+                .Where(e => e.ClientName != null).ToListAsync(cancellationToken);
+            foreach (var bound in boundEntries)
+            {
+                if (bound.ClientName is not null && !names.Contains(bound.ClientName))
+                    bound.ClientName = null;
             }
 
             foreach (var issue in parsed.Issues)

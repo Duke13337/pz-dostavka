@@ -118,6 +118,17 @@ public sealed class DispatchService
                 }
             }
 
+            // Два переноса в один слот могут идти с разными курьерами или вообще без них.
+            // Блокируем целевой слот до подсчёта свободных мест.
+            if (changeSlot && _db.Database.IsRelational() && Normalize(targetSlotId) is { } requestedSlot)
+            {
+                var slotIds = await _db.Slots.Select(s => s.Id).ToListAsync(cancellationToken);
+                var key = slotIds.FirstOrDefault(id => string.Equals(id, requestedSlot, StringComparison.OrdinalIgnoreCase));
+                if (key is not null)
+                    await _db.Slots.FromSqlInterpolated($"SELECT * FROM slots WHERE id = {key} FOR UPDATE")
+                        .ToListAsync(cancellationToken);
+            }
+
             // 3. Читаем актуальное состояние после получения блокировок и проверяем конфликты до записи.
             var slots = await _db.Slots.AsNoTracking().ToListAsync(cancellationToken);
             var couriers = await _db.Couriers.AsNoTracking().ToListAsync(cancellationToken);
