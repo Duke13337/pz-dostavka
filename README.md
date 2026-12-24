@@ -6,14 +6,21 @@
 
 ## Архитектура
 
-```text
-Телефон   → IP компьютера:8081 ──┐
-                                 ├→ nginx → ASP.NET Core MVC (.NET 10) → PostgreSQL 17
-Диспетчер → localhost:8080 ──────┘
+```mermaid
+flowchart LR
+    phone["Телефон · Wi-Fi"] --> relay["Windows<br/>relay.ps1<br/>:8081"]
+    relay -->|"PROXY protocol<br/>127.0.0.1:8082"| nginx
+    excel["Excel"] -->|"Форма импорта"| admin["Диспетчер<br/>localhost:8080"]
+    admin --> nginx
+
+    subgraph compose["Docker Compose"]
+        nginx["nginx<br/>Фильтр IP"] -->|"X-Forwarded-For"| app["app:8080<br/>ASP.NET Core MVC<br/>.NET 10"]
+        app -->|"Npgsql"| db[("db:5432<br/>PostgreSQL 17")]
+    end
 ```
 
-Docker Compose запускает три сервиса — `nginx`, `app` и `db`. На Windows скрипт `relay.ps1`
-передаёт nginx реальный IP телефона. Приложение определяет роль по IP и записывает результат запроса в журнал.
+На Windows скрипт `relay.ps1` передаёт nginx реальный IP телефона. На Linux телефон подключается
+к nginx напрямую через порт `8081`. Приложение определяет роль по IP и записывает результат запроса в журнал.
 
 ## Запуск с нуля
 
