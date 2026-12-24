@@ -1,76 +1,40 @@
 @model IReadOnlyList<ImportRun>
-@{
-    ViewData["Title"] = "Импорт Excel";
-}
-
-<h1 class="h3 mb-3">Импорт данных из Excel</h1>
-
+@{ ViewData["Title"] = "Импорт Excel"; }
+<h1>Импорт Excel</h1>
+<p>Загрузите заказы, курьеров и интервалы доставки из одной книги.</p>
 @if (TempData["ImportError"] is string error)
 {
     <div class="alert alert-danger" role="alert">@error</div>
 }
-@if (TempData["ImportSuccess"] is string success)
+@if (Model.Count > 0)
 {
-    <div class="alert alert-success" role="alert">@success</div>
+    <div class="alert alert-warning"><b>Загрузка заменит текущие данные.</b> Ручные назначения могут исчезнуть. Для просмотра прежних результатов откройте отчёт ниже.</div>
 }
-
-<div class="card mb-4">
-    <div class="card-body">
-        <h2 class="h5">Загрузка файла</h2>
-        <p class="text-muted mb-3">
-            Ожидаются листы «Заказы», «Курьеры», «Слоты» и «IP-доступ» (лист «Валидация импорта» — справочный).
-            Строки с ошибками и конфликтами в базу не загружаются, полный отчёт доступен на странице статистики.
-            Повторный импорт заменяет заказы, слоты и курьеров актуальным содержимым файла; IP-записи обновляются по адресу.
-        </p>
-        <form asp-controller="Import" asp-action="Upload" method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
-            <div class="col-md-7">
-                <label for="file" class="form-label">Файл Excel (.xlsx, до 10 МБ)</label>
-                <input type="file" id="file" name="file" accept=".xlsx" class="form-control" />
-            </div>
-            <div class="col-md-5 d-flex flex-wrap gap-2">
-                <button type="submit" class="btn btn-primary">Импортировать</button>
-                <button type="submit" name="useDemo" value="true" class="btn btn-outline-secondary">Демо-файл варианта</button>
-            </div>
-        </form>
-    </div>
+<div class="home-grid mb-4">
+    <form asp-action="Upload" method="post" enctype="multipart/form-data" class="sheet report" data-replace="@(Model.Count > 0 ? "yes" : null)">
+        <h2>Свой файл</h2>
+        <label for="file" class="form-label">Книга Excel (.xlsx, до 10 МБ)</label>
+        <input type="file" id="file" name="file" accept=".xlsx" required class="form-control mb-3">
+        <button class="btn btn-primary">Импортировать</button>
+    </form>
+    <form asp-action="Upload" method="post" class="sheet report" data-replace="@(Model.Count > 0 ? "yes" : null)">
+        <h2>Учебный пример</h2>
+        <p>Загрузите встроенные данные варианта 3, чтобы попробовать назначение курьеров и увидеть ошибки в отчёте.</p>
+        <button name="useDemo" value="true" class="btn btn-outline-primary">Загрузить демо-файл</button>
+    </form>
 </div>
-
-<h2 class="h5">История импортов</h2>
-@if (Model.Count == 0)
+<details class="sheet extra mb-4">
+    <summary>Как подготовить файл?</summary>
+    Нужны листы «Заказы», «Курьеры» и «Слоты». Необязательный лист «IP-доступ» обновляет записи по адресу.
+    Лист «Валидация импорта» содержит подсказки. Исправьте отклонённые строки в исходной книге перед повторным импортом.
+</details>
+<h2>История загрузок</h2>
+@if (Model.Count == 0) { <p>После первой загрузки здесь появится отчёт.</p> }
+@foreach (var run in Model)
 {
-    <p class="text-muted">Импортов ещё не было.</p>
-}
-else
-{
-    <div class="table-responsive">
-        <table class="table table-striped align-middle">
-            <thead>
-                <tr>
-                    <th>Файл</th>
-                    <th>Когда</th>
-                    <th class="text-end">Строк</th>
-                    <th class="text-end">Принято</th>
-                    <th class="text-end">Ошибок (строк)</th>
-                    <th class="text-end">Конфликтов (строк)</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-            @foreach (var run in Model)
-            {
-                <tr>
-                    <td>@run.FileName</td>
-                    <td>@run.StartedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                    <td class="text-end">@run.TotalRows</td>
-                    <td class="text-end">@run.AcceptedRows</td>
-                    <td class="text-end">@run.ErrorCount</td>
-                    <td class="text-end">@run.ConflictCount</td>
-                    <td class="text-end">
-                        <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@run.Id">Отчёт</a>
-                    </td>
-                </tr>
-            }
-            </tbody>
-        </table>
+    <div class="sheet heading report mb-2">
+        <div><b>@run.FileName</b><small>@run.StartedAt.ToLocalTime().ToString("dd.MM.yyyy · HH:mm")</small></div>
+        <div>Принято @run.AcceptedRows из @run.TotalRows строк<small>С ошибками — @run.ErrorCount · С конфликтами — @run.ConflictCount</small></div>
+        <a class="btn btn-outline-primary" asp-action="Details" asp-route-id="@run.Id">Отчёт →</a>
     </div>
 }

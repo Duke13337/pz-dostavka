@@ -11,6 +11,8 @@ public sealed class HomeViewModel
 
     public int OrdersCount { get; init; }
 
+    public int UnassignedCount { get; init; }
+
     public int IpEntriesCount { get; init; }
 
     public ImportRun? LastImport { get; init; }

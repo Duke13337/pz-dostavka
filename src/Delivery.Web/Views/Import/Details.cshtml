@@ -13,62 +13,51 @@
     <a class="btn btn-outline-secondary" asp-action="Index">← К импорту</a>
 </div>
 
-@if (TempData["ImportSuccess"] is string success)
+<section class="sheet report mb-4">
+    <h2>Принято @run.AcceptedRows из @run.TotalRows строк</h2>
+    @if (Model.IssueRowCount > 0)
+    {
+        <p>Не загружено строк — <b>@Model.IssueRowCount</b>. Проверьте их в исходном файле. У одной строки может быть несколько замечаний.</p>
+    }
+    <a asp-controller="Dispatch" asp-action="Index" class="btn btn-primary">Открыть диспетчерскую →</a>
+</section>
+<h2>Что исправить в Excel</h2>
+
+@if (Model.Issues.Count == 0)
 {
-    <div class="alert alert-success" role="alert">@success</div>
+    <div class="alert alert-success" role="alert">Замечаний нет — все корректные строки файла загружены в базу.</div>
+}
+else
+{
+    <div class="sheet">
+        @foreach (var group in Model.Issues.GroupBy(i => new {i.Sheet, i.RowNumber}))
+        {
+            <div class="issue">
+                <div><b>@group.Key.Sheet · строка @group.Key.RowNumber</b><small>@group.First().EntityId</small></div>
+                <div>
+                    @foreach (var issue in group)
+                    {
+                        var error = issue.Severity == ImportIssueSeverity.Error;
+                        <div class="reason">
+                            <span class="badge @(error ? "text-bg-danger" : "text-bg-warning")">@(error ? "Ошибка" : "Конфликт")</span>
+                            <span>@issue.Message</span>
+                            <details><summary>Подробности</summary>
+                                <code>@issue.Code</code>
+                                @if (!string.IsNullOrEmpty(issue.RelatedEntityId)) { <span> · Связано с @issue.RelatedEntityId</span> }
+                            </details>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
 }
 
-<div class="row g-3 mb-3">
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small text-uppercase">Всего строк</div>
-                <div class="fs-2 fw-semibold">@run.TotalRows</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small text-uppercase">Принято в базу</div>
-                <div class="fs-2 fw-semibold text-success">@run.AcceptedRows</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small text-uppercase">Ошибки</div>
-                <div class="fs-2 fw-semibold @(Model.ErrorRowCount > 0 ? "text-danger" : "")">@Model.ErrorRowCount</div>
-                <div class="small text-muted">строк с ошибками · ошибок слота: @Model.SlotErrorRowCount</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small text-uppercase">Конфликты</div>
-                <div class="fs-2 fw-semibold @(Model.ConflictCaseCount > 0 ? "text-warning-emphasis" : "")">@Model.ConflictCaseCount</div>
-                <div class="small text-muted">случая · строк в отчёте конфликтов: @Model.ConflictRowCount</div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="alert alert-light border mb-4" role="status">
-    <strong>Итог отчёта:</strong>
-    конфликтов — @Model.ConflictCaseCount (строк в отчёте конфликтов — @Model.ConflictRowCount);
-    ошибок — @Model.ErrorRowCount (из них ошибок слота — @Model.SlotErrorRowCount).
-    <span class="text-muted">
-        Строк с замечаниями: @Model.IssueRowCount из @run.TotalRows — они не загружены в базу;
-        исправьте файл и импортируйте повторно.
-    </span>
-</div>
-
-<p class="small text-muted">
-    Запуск №@run.Id · длительность @duration.TotalMilliseconds.ToString("0") мс · IP импорта: @(run.ImportedByIp ?? "—").
-</p>
-
+<details class="sheet extra">
+    <summary>Статистика и причины отклонения</summary>
+    <p>По результатам проверки конфликтов — @Model.ConflictCaseCount (строк в отчёте конфликтов — @Model.ConflictRowCount),
+    ошибок — @Model.ErrorRowCount (из них ошибок слота — @Model.SlotErrorRowCount).</p>
+    <p>Запуск №@run.Id · @duration.TotalMilliseconds.ToString("0") мс · IP @(run.ImportedByIp ?? "—")</p>
 @if (Model.Types.Count > 0)
 {
     <div class="card mb-4">
@@ -162,49 +151,4 @@
     </div>
 </div>
 
-<h2 class="h5">Ошибки и конфликты</h2>
-@if (Model.Issues.Count == 0)
-{
-    <div class="alert alert-success" role="alert">Замечаний нет — все корректные строки файла загружены в базу.</div>
-}
-else
-{
-    <div class="table-responsive">
-        <table class="table table-striped align-middle">
-            <thead>
-                <tr>
-                    <th>Лист</th>
-                    <th class="text-end">Строка</th>
-                    <th>Объект</th>
-                    <th>Тип</th>
-                    <th>Код</th>
-                    <th>Описание</th>
-                    <th>Связано с</th>
-                </tr>
-            </thead>
-            <tbody>
-            @foreach (var issue in Model.Issues)
-            {
-                <tr>
-                    <td>@issue.Sheet</td>
-                    <td class="text-end">@issue.RowNumber</td>
-                    <td>@(issue.EntityId ?? "—")</td>
-                    <td>
-                        @if (issue.Severity == ImportIssueSeverity.Error)
-                        {
-                            <span class="badge text-bg-danger">Ошибка</span>
-                        }
-                        else
-                        {
-                            <span class="badge text-bg-warning">Конфликт</span>
-                        }
-                    </td>
-                    <td><code>@issue.Code</code></td>
-                    <td>@issue.Message</td>
-                    <td>@(issue.RelatedEntityId ?? "—")</td>
-                </tr>
-            }
-            </tbody>
-        </table>
-    </div>
-}
+</details>

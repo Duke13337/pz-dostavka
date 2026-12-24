@@ -1,181 +1,117 @@
 @model DispatchViewModel
 @{
-    var slotLoads = Model.Orders.GroupBy(o => o.SlotId).ToDictionary(g => g.Key, g => g.Count());
     ViewData["Title"] = "Диспетчерская";
+    var loads = Model.Orders.GroupBy(o => o.SlotId).ToDictionary(g => g.Key, g => g.Count());
+    var waiting = Model.Orders.Count(o => o.Status != OrderStatus.Delivered && o.CourierId == null);
 }
-
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
-    <div>
-        <h1 class="h3 mb-1">Диспетчерская</h1>
-        <p class="text-muted mb-0">Назначение курьеров на слоты, перенос заказов между окнами и загрузка курьеров.</p>
-    </div>
+<div class="heading">
+    <div><h1>Диспетчерская</h1><p>Откройте заказ, чтобы выбрать курьера или изменить время доставки.</p></div>
+    <div class="actions"><a href="#load" class="btn btn-outline-primary">Загрузка курьеров</a><a href="#slots" class="btn btn-outline-primary">Свободные места</a></div>
 </div>
-
 @if (TempData["DispatchSuccess"] is string success)
 {
-    <div class="alert alert-success" role="status">@success</div>
+    <div class="alert alert-success" role="status" data-result>@success</div>
 }
 @if (TempData["DispatchError"] is string error)
 {
-    <div class="alert alert-danger" role="alert">@error</div>
+    <div class="alert alert-danger" role="alert" data-result>@error</div>
 }
 @if (TempData["DispatchConflict"] is string conflict)
 {
-    <div class="alert alert-warning border-warning" role="alert">
-        <div class="fw-semibold mb-1">Операция отклонена: найдены конфликты. Данные в БД не изменены.</div>
-        <ul class="mb-0 ps-3">
-            @foreach (var line in conflict.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            {
-                <li>@line</li>
-            }
-        </ul>
+    <div class="alert alert-warning" role="alert" data-result>
+        <b>Изменения не сохранились. Выберите другого курьера или время.</b>
+        @foreach (var line in conflict.Split('\n', StringSplitOptions.RemoveEmptyEntries)) { <div>@line</div> }
     </div>
 }
-
-<h2 class="h5">Загрузка курьеров</h2>
-@if (Model.CourierLoads.Count == 0)
+@if (Model.Orders.Count == 0)
 {
-    <p class="text-muted">Курьеры ещё не загружены — выполните импорт Excel.</p>
+    <div class="sheet report">Заказов пока нет. <a asp-controller="Import" asp-action="Index">Загрузить из Excel</a></div>
 }
 else
 {
-    <div class="row g-3 mb-3">
+    <section id="orders" class="sheet" data-options="@Url.Action("Options")">
+        <div class="tools" hidden>
+            <div class="tabs" aria-label="Фильтр заказов">
+                <button type="button" data-filter="all">Все · @Model.Orders.Count</button>
+                <button type="button" data-filter="waiting">Без курьера · @waiting</button>
+                <button type="button" data-filter="active">В работе</button>
+                <button type="button" data-filter="done">Доставлены</button>
+            </div>
+            <input type="search" class="form-control" id="find" placeholder="Номер, имя, адрес или район" aria-label="Поиск заказов">
+        </div>
+        <div class="line labels"><span>Заказ и адрес</span><span>Доставка</span><span>Курьер</span><span>Статус</span><span></span></div>
+        @foreach (var order in Model.Orders)
+        {
+            var slot = Model.SlotById[order.SlotId];
+            var courier = Model.CourierById.GetValueOrDefault(order.CourierId ?? "");
+            var state = order.Status == OrderStatus.Delivered ? "done" : courier == null ? "waiting" : "active";
+            <details class="order" name="orders" data-state="@state" data-id="@order.Id">
+                <summary class="line">
+                    <span><b>@order.Id · @order.ClientName</b><small>@order.Zone · @order.Address</small></span>
+                    <span><b>@ScheduleFormat.Time(slot.StartTime)–@ScheduleFormat.Time(slot.EndTime)</b><small>@ScheduleFormat.Date(slot.Date) · @slot.Id</small></span>
+                    <span class="@(state == "waiting" ? "needs" : "")">@(courier?.FullName ?? "Без курьера")<small>@courier?.Id @courier?.Transport</small></span>
+                    <span><span class="badge @DispatchViewModel.OrderStatusBadgeClass(order.Status)">@DispatchViewModel.OrderStatusTitle(order.Status)</span></span>
+                    <span class="opener"><span>@(state == "waiting" ? "Назначить" : "Изменить")</span></span>
+                </summary>
+                <div class="edits">
+                    <form asp-action="Assign" method="post">
+                        <input type="hidden" name="orderId" value="@order.Id">
+                        <label>Кто доставит заказ
+                            <select class="form-select" name="courierId">
+                                <option value="">@(courier == null ? "Выберите курьера" : "Снять курьера с заказа")</option>
+                                @foreach (var item in Model.Couriers)
+                                {
+                                    <option value="@item.Id" selected="@(item.Id == order.CourierId)">@item.FullName · @item.Zone · @item.Id</option>
+                                }
+                            </select>
+                        </label>
+                        <small aria-live="polite">Курьер должен быть свободен и работать в районе «@order.Zone».</small>
+                        <button class="btn btn-primary">Назначить</button>
+                    </form>
+                    <form asp-action="Move" method="post">
+                        <input type="hidden" name="orderId" value="@order.Id">
+                        <label>Когда доставить
+                            <select class="form-select" name="targetSlotId">
+                                @foreach (var item in Model.Slots)
+                                {
+                                    <option value="@item.Id" selected="@(item.Id == slot.Id)">@ScheduleFormat.Window(item) · @item.Zone · @item.Id</option>
+                                }
+                            </select>
+                        </label>
+                        <small aria-live="polite">При переносе курьер останется прежним.</small>
+                        <button class="btn btn-outline-primary">Перенести</button>
+                    </form>
+                </div>
+            </details>
+        }
+        <div class="report" id="noResults" role="status" hidden>Подходящих заказов нет. <button type="button" class="btn btn-link">Показать все</button></div>
+    </section>
+}
+<details class="sheet extra" id="load">
+    <summary>Загрузка курьеров <span>@Model.Couriers.Count</span></summary>
+    <p>Доставленные заказы не занимают места у курьера. Для назначения также важны район и время.</p>
+    <div class="row g-4">
         @foreach (var load in Model.CourierLoads)
         {
-            <div class="col-md-6 col-xl-3">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start gap-2">
-                            <div>
-                                <div class="fw-semibold">@load.Courier.Id · @load.Courier.FullName</div>
-                                <div class="small text-muted">@load.Courier.Zone · @load.Courier.Transport</div>
-                            </div>
-                            <span class="badge @(load.IsOverloaded ? "text-bg-danger" : "text-bg-light border text-dark") text-nowrap">
-                                @load.ActiveOrders / @load.Capacity
-                            </span>
-                        </div>
-                        <div class="progress mt-3" role="progressbar" aria-label="Загрузка @load.Courier.Id"
-                             aria-valuenow="@load.ActiveOrders" aria-valuemin="0" aria-valuemax="@load.Capacity" style="height: 8px;">
-                            <div class="progress-bar @(load.IsOverloaded ? "bg-danger" : load.LoadPercent >= 80 ? "bg-warning" : "bg-success")"
-                                 style="width: @(load.LoadPercent)%"></div>
-                        </div>
-                        <div class="small text-muted mt-2">
-                            активных: @load.ActiveOrders из @load.Capacity · всего назначено: @load.TotalOrders
-                        </div>
-                    </div>
-                </div>
+            <div class="col-sm-6 col-xl-3">
+                <b>@load.Courier.FullName</b><small>@load.Courier.Id · @load.Courier.Zone · @load.Courier.Transport</small>
+                <div class="progress my-2"><div class="progress-bar @(load.LoadPercent >= 100 ? "bg-danger" : "bg-success")" style="width:@(load.LoadPercent)%"></div></div>
+                Активных @load.ActiveOrders из @load.Capacity<small>Всего назначено @load.TotalOrders</small>
             </div>
         }
     </div>
-    <p class="small text-muted">
-        Загрузка показана по активным заказам (всё, кроме статуса «Доставлен») относительно вместимости курьера;
-        при достижении лимита новые активные заказы назначить нельзя. В каждом слоте учитываются все заказы.
-    </p>
-}
-
-<div class="alert alert-light border small mb-4" role="note">
-    <strong>Правила проверки назначения:</strong>
-    <ul class="mb-0 mt-1 ps-3">
-        <li><strong>Курьер занят</strong> — у курьера уже есть заказ в другом слоте того же дня с пересекающимся окном
-            (<code>[начало, конец)</code>). Стык окон (12:00–12:00) конфликтом не является, несколько заказов в одном слоте — норма.</li>
-        <li><strong>Зона не совпадает</strong> — заказ и слот должны быть в одной зоне, курьер — обслуживать зону слота.
-            Строка с несовпадением зоны отсекается по зоне до проверки «курьер занят».</li>
-        <li><strong>Слот не существует</strong> — назначение или перенос в слот, которого нет в справочнике, отклоняется.</li>
-    </ul>
-</div>
-
-<div class="card">
-    <div class="card-body">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <h2 class="h5 mb-0">Заказы</h2>
-            <span class="small text-muted">Всего заказов: @Model.Orders.Count</span>
-        </div>
-
-        @if (Model.Orders.Count == 0)
-        {
-            <p class="text-muted mb-0">Заказы ещё не загружены — выполните импорт Excel.</p>
-        }
-        else
-        {
-            <div class="table-responsive">
-                <table class="table align-middle mb-0 dispatch-table">
-                    <thead>
-                        <tr>
-                            <th>Заказ</th>
-                            <th>Окно доставки</th>
-                            <th>Курьер</th>
-                            <th>Статус</th>
-                            <th>Действия диспетчера</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    @foreach (var order in Model.Orders)
-                    {
-                        var slot = Model.SlotById[order.SlotId];
-                        Courier? courier = null;
-                        if (!string.IsNullOrWhiteSpace(order.CourierId))
-                        {
-                            Model.CourierById.TryGetValue(order.CourierId, out courier);
-                        }
-
-                        <tr>
-                            <td>
-                                <div class="fw-semibold">@order.Id</div>
-                                <div class="small text-muted">@order.ClientName</div>
-                                <div class="small text-muted">@order.Zone · @order.Address</div>
-                            </td>
-                            <td>
-                                <div class="fw-semibold">@slot.Id</div>
-                                <div class="small">@slot.Zone · @ScheduleFormat.Window(slot)</div>
-                            </td>
-                            <td>
-                                @if (courier is null)
-                                {
-                                    <span class="text-muted">не назначен</span>
-                                }
-                                else
-                                {
-                                    <div class="fw-semibold">@courier.Id</div>
-                                    <div class="small text-muted">@courier.FullName · @courier.Zone</div>
-                                }
-                            </td>
-                            <td>
-                                <span class="badge @DispatchViewModel.OrderStatusBadgeClass(order.Status)">
-                                    @DispatchViewModel.OrderStatusTitle(order.Status)
-                                </span>
-                            </td>
-                            <td class="dispatch-actions">
-                                <form asp-action="Assign" method="post" class="d-flex align-items-center gap-1">
-                                    <input type="hidden" name="orderId" value="@order.Id" />
-                                    <select name="courierId" class="form-select form-select-sm" aria-label="Курьер для заказа @order.Id">
-                                        <option value="">— без курьера —</option>
-                                        @foreach (var item in Model.Couriers)
-                                        {
-                                            <option value="@item.Id" selected="@(string.Equals(item.Id, order.CourierId, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
-                                                @item.Id · @item.FullName (@item.Zone)
-                                            </option>
-                                        }
-                                    </select>
-                                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Назначить</button>
-                                </form>
-                                <form asp-action="Move" method="post" class="d-flex align-items-center gap-1 mt-1">
-                                    <input type="hidden" name="orderId" value="@order.Id" />
-                                    <select name="targetSlotId" class="form-select form-select-sm" aria-label="Слот для заказа @order.Id">
-                                        @foreach (var item in Model.Slots)
-                                        {
-                                            <option value="@item.Id" selected="@(string.Equals(item.Id, slot.Id, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
-                                                @item.Id · @item.Zone · @ScheduleFormat.Window(item) · занято @slotLoads.GetValueOrDefault(item.Id)/@item.Capacity
-                                            </option>
-                                        }
-                                    </select>
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">Перенести</button>
-                                </form>
-                            </td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
-        }
-    </div>
-</div>
+</details>
+<details class="sheet extra" id="slots">
+    <summary>Интервалы доставки <span>@Model.Slots.Count</span></summary>
+    <p>Слот — это интервал доставки в одном районе. В нём учитываются все заказы, включая доставленные.</p>
+    @foreach (var item in Model.Slots)
+    {
+        var used = loads.GetValueOrDefault(item.Id);
+        <div class="slot"><b>@item.Zone · @item.Id</b><span>@ScheduleFormat.Window(item)</span><span>Свободно @(item.Capacity - used) из @item.Capacity</span></div>
+    }
+</details>
+<details class="sheet extra">
+    <summary>Почему курьер может быть занят?</summary>
+    В одном интервале курьер может взять несколько заказов в пределах лимита. Два разных интервала не должны пересекаться.
+    Если первый заканчивается в 12:00, а второй начинается в 12:00, их можно совмещать.
+</details>

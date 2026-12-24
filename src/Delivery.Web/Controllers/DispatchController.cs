@@ -21,7 +21,41 @@ public class DispatchController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(CancellationToken cancellationToken) =>
+        View(await LoadSchedule(cancellationToken));
+
+    // Подсказки загружаются только для открытого заказа. При сохранении
+    // DispatchService повторно проверяет актуальное расписание в транзакции.
+    [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Options(string orderId, [FromServices] ConflictService rules,
+        CancellationToken cancellationToken)
+    {
+        var model = await LoadSchedule(cancellationToken);
+        var order = model.Orders.FirstOrDefault(o => o.Id == orderId);
+        if (order is null) return NotFound();
+
+        string? Reason(string? courierId, string slotId)
+        {
+            var result = rules.CheckAssignment(order.Id, order.Zone, courierId, slotId,
+                model.Slots, model.Couriers, model.Orders);
+            return result.Conflicts.FirstOrDefault()?.Kind switch
+            {
+                null => null,
+                ConflictKind.CourierBusy => "Курьер занят в это время",
+                ConflictKind.CourierFull => "У курьера нет свободных мест",
+                ConflictKind.SlotFull => "Все места заняты",
+                ConflictKind.OrderZoneMismatch or ConflictKind.CourierZoneMismatch => "Другой район",
+                _ => "Недоступно"
+            };
+        }
+        return Json(new
+        {
+            courierId = model.Couriers.ToDictionary(c => c.Id, c => Reason(c.Id, order.SlotId)),
+            targetSlotId = model.Slots.ToDictionary(s => s.Id, s => Reason(order.CourierId, s.Id))
+        });
+    }
+
+    private async Task<DispatchViewModel> LoadSchedule(CancellationToken cancellationToken)
     {
         var slots = await _db.Slots
             .AsNoTracking()
@@ -64,7 +98,7 @@ public class DispatchController : Controller
             .ThenBy(o => o.Id, StringComparer.Ordinal)
             .ToList();
 
-        return View(new DispatchViewModel
+        return new DispatchViewModel
         {
             Slots = slots,
             Couriers = couriers,
@@ -72,7 +106,7 @@ public class DispatchController : Controller
             SlotById = slotById,
             CourierById = courierById,
             CourierLoads = loads,
-        });
+        };
     }
 
     [HttpPost]

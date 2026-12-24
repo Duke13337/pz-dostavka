@@ -1,73 +1,44 @@
-﻿@inject Delivery.Web.Security.ClientContext Client
-<!DOCTYPE html>
+@inject Delivery.Web.Security.ClientContext Client
+@{
+    var current = ViewContext.RouteData.Values["controller"]?.ToString();
+    var menu = new[] { ("Home","Главная"), ("Dispatch","Диспетчерская"), ("Import","Импорт Excel"),
+                       ("MyOrders","Мои заказы"), ("Access","Доступ по IP"), ("Audit","Журнал") };
+}
+<!doctype html>
 <html lang="ru">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] — Доставка</title>
-    <script type="importmap"></script>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/Delivery.Web.styles.css" asp-append-version="true" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>@ViewData["Title"] · Доставка</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
 </head>
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container">
-                <a class="navbar-brand fw-semibold" asp-area="" asp-controller="@(Client.IsClient ? "MyOrders" : "Home")" asp-action="Index">Доставка</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Переключить навигацию">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        @if (Client.IsAdmin)
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Главная</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Dispatch" asp-action="Index">Диспетчерская</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Import" asp-action="Index">Импорт Excel</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Access" asp-action="Index">Доступ по IP</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Audit" asp-action="Index">Аудит</a>
-                            </li>
-                        }
-                        else if (Client.IsClient)
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="MyOrders" asp-action="Index">Мои заказы</a>
-                            </li>
-                        }
-                    </ul>
-                    <span class="navbar-text d-flex flex-wrap align-items-center gap-2">
-                        <span class="badge @Client.RoleBadgeClass">@Client.RoleTitle</span>
-                        <span class="small text-muted"><code>@Client.IpAddress</code></span>
-                    </span>
-                </div>
+<header class="mast">
+    <nav class="navbar navbar-expand-xl navbar-dark container" aria-label="Основное меню">
+        <a class="navbar-brand" asp-controller="@(Client.IsClient ? "MyOrders" : "Home")" asp-action="Index">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 9 16 2l13 7v14l-13 7-13-7z M3 9l13 7 13-7M16 16v14M9 6l13 7v6"/>
+            </svg>Доставка
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navigation" aria-controls="navigation" aria-expanded="false">Меню</button>
+        <div class="collapse navbar-collapse" id="navigation">
+            <div class="navbar-nav me-auto">
+                @foreach (var (controller, label) in menu)
+                {
+                    if (Client.IsAdmin || (Client.IsClient && controller == "MyOrders"))
+                    {
+                        <a class="nav-link" aria-current="@(current == controller ? "page" : null)" asp-controller="@controller" asp-action="Index">@label</a>
+                    }
+                }
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
-
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            Проектная неделя · Доставка: слоты и курьеры · Вариант 3
+            <div class="identity">@Client.RoleTitle<small>@Client.IpAddress</small></div>
         </div>
-    </footer>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
-    @await RenderSectionAsync("Scripts", required: false)
+    </nav>
+</header>
+<main class="container">@RenderBody()</main>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

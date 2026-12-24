@@ -1,81 +1,63 @@
-﻿@model HomeViewModel
+@model HomeViewModel
 @{
-    ViewData["Title"] = "Главная";
+    ViewData["Title"] = "Доставка: слоты и курьеры";
+    var empty = Model.OrdersCount == 0;
+    var pending = Model.UnassignedCount > 0;
+    var last = Model.LastImport;
 }
-
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+<section class="welcome">
     <div>
-        <h1 class="h3 mb-1">Доставка: слоты и курьеры</h1>
-        <p class="text-muted mb-0">Вариант 3 · проектная неделя. Данные загружаются из Excel-файла варианта.</p>
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-primary" asp-controller="Dispatch" asp-action="Index">Диспетчерская</a>
-        <a class="btn btn-outline-primary" asp-controller="Import" asp-action="Index">Импорт Excel</a>
-        <a class="btn btn-outline-secondary" asp-controller="Audit" asp-action="Index">Аудит-журнал</a>
-    </div>
-</div>
-
-<div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small text-uppercase">Слоты</div>
-                <div class="fs-2 fw-semibold">@Model.SlotsCount</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small text-uppercase">Курьеры</div>
-                <div class="fs-2 fw-semibold">@Model.CouriersCount</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small text-uppercase">Заказы</div>
-                <div class="fs-2 fw-semibold">@Model.OrdersCount</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="text-muted small text-uppercase">IP-адреса</div>
-                <div class="fs-2 fw-semibold">@Model.IpEntriesCount</div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="card">
-    <div class="card-body">
-        <h2 class="h5">Последний импорт</h2>
-        @if (Model.LastImport is null)
+        <div class="eyebrow">Рабочее место диспетчера</div>
+        <h1>@(empty ? "Загрузите заказы" : pending ? "Заказы без курьера" : "Доставка по расписанию")@(pending ? $" · {Model.UnassignedCount}" : "")</h1>
+        <p>@(empty ? "Начните с файла Excel. Из него появятся заказы, курьеры и время доставки." :
+             pending ? "Выберите заказ. Подскажем, кто свободен в нужном районе и в нужное время." :
+             "У всех активных заказов есть курьер. Можно проверить расписание или перенести доставку.")</p>
+        @if (empty)
         {
-            <p class="text-muted mb-2">Импорт ещё не выполнялся — в базе нет данных варианта.</p>
-            <a class="btn btn-primary" asp-controller="Import" asp-action="Index">Загрузить файл варианта</a>
+            <a class="btn btn-primary" asp-controller="Import" asp-action="Index">Перейти к импорту →</a>
         }
         else
         {
-            var run = Model.LastImport;
-            <div class="row g-3 align-items-center">
-                <div class="col-md-4">
-                    <div class="small text-muted">Файл</div>
-                    <div class="fw-semibold">@run.FileName</div>
-                    <div class="small text-muted">@run.StartedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
-                </div>
-                <div class="col-md-5">
-                    <div class="small text-muted">Строк обработано / принято</div>
-                    <div class="fw-semibold">@run.TotalRows / @run.AcceptedRows</div>
-                    <div class="small text-muted">строк с ошибками: @run.ErrorCount · строк с конфликтами: @run.ConflictCount</div>
-                </div>
-                <div class="col-md-3 text-md-end">
-                    <a class="btn btn-outline-primary" asp-controller="Import" asp-action="Details" asp-route-id="@run.Id">Отчёт об импорте</a>
-                </div>
-            </div>
+            <a class="btn btn-primary" asp-controller="Dispatch" asp-action="Index" asp-route-filter="@(pending ? "waiting" : null)">@(pending ? "Подобрать курьера" : "Открыть расписание") →</a>
+            @if (pending)
+            {
+                <a class="side-link" asp-controller="Dispatch" asp-action="Index">Все заказы</a>
+            }
         }
     </div>
+    <img src="~/courier.png" alt="" asp-append-version="true">
+</section>
+<div class="facts">
+    <a asp-controller="Dispatch" asp-action="Index">Все заказы <b>@Model.OrdersCount</b></a>
+    <a asp-controller="Dispatch" asp-action="Index" asp-fragment="load">Курьеры <b>@Model.CouriersCount</b></a>
+    <a asp-controller="Dispatch" asp-action="Index" asp-fragment="slots">Интервалы доставки <b>@Model.SlotsCount</b></a>
+    <a asp-controller="Access" asp-action="Index">IP-адреса <b>@Model.IpEntriesCount</b></a>
+</div>
+<div class="home-grid">
+    <section>
+        <h2>Что хотите сделать?</h2>
+        <div class="sheet links">
+            <a asp-controller="Dispatch" asp-action="Index"><b>Изменить доставку</b><small>Назначить курьера или выбрать другое время</small></a>
+            <a asp-controller="MyOrders" asp-action="Index"><b>Посмотреть заказы покупателя</b><small>Открыть клиентский экран без телефона</small></a>
+            <a asp-controller="Access" asp-action="Index"><b>Настроить доступ</b><small>Связать IP устройства с покупателем или изменить роль</small></a>
+        </div>
+    </section>
+    <section>
+        <h2>Последний импорт</h2>
+        <div class="sheet report">
+            @if (last != null)
+            {
+                <b>@last.FileName</b>
+                <small>@last.StartedAt.ToLocalTime().ToString("dd.MM.yyyy · HH:mm")</small>
+                <h3>Принято @last.AcceptedRows из @last.TotalRows строк</h3>
+                @if (last.TotalRows > last.AcceptedRows)
+                {
+                    <p>Требуют проверки в Excel — @(last.TotalRows-last.AcceptedRows). Причины указаны в отчёте.</p>
+                }
+                <a class="btn btn-outline-primary" asp-controller="Import" asp-action="Details" asp-route-id="@last.Id">Открыть отчёт</a>
+            }
+            else { <p>Вы ещё не загружали данные.</p> }
+            <a class="side-link" asp-controller="Import" asp-action="Index">Импорт Excel</a>
+        </div>
+    </section>
 </div>

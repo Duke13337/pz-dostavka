@@ -1,16 +1,16 @@
 @model AuditIndexViewModel
 @{
-    ViewData["Title"] = "Аудит-журнал";
+    ViewData["Title"] = "Журнал действий";
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
     <div>
-        <h1 class="h3 mb-1">Аудит-журнал</h1>
+        <h1 class="h3 mb-1">Журнал действий</h1>
         <p class="text-muted mb-0">
-            Все запросы к приложению: IP-адрес, роль, действие, результат и время. Отказы по IP и ролям тоже фиксируются.
+            Чтобы выяснить, почему сайт не открылся, выберите «Отказ» и нажмите «Найти».
         </p>
     </div>
-    <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Обновить</a>
+    <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-all-route-data="@Model.RouteFor(Model.Page)">Обновить</a>
 </div>
 
 <div class="card mb-3">
@@ -48,56 +48,22 @@
                     }
                 </select>
             </div>
-            <div class="col-12 col-lg-2">
+            <div class="col-12 col-lg-4">
                 <label for="audit-search" class="form-label">Поиск</label>
                 <input id="audit-search" name="search" value="@Model.Search" class="form-control" placeholder="действие, путь, детали" />
             </div>
-            <div class="col-12 col-lg-2 d-flex flex-wrap gap-2">
+            <div class="col-12 d-flex flex-wrap gap-2">
                 <button type="submit" class="btn btn-primary">Найти</button>
                 <a class="btn btn-outline-secondary" asp-action="Index">Сбросить</a>
             </div>
         </form>
         <p class="small text-muted mt-2 mb-0">
-            IP и поиск ищут по части строки. Фильтр по периоду считается от текущего момента; время в таблице показано в локальном часовом поясе.
+            Можно ввести часть IP или названия действия. Время в журнале местное.
         </p>
     </div>
 </div>
 
-<div class="row g-3 mb-3">
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body py-3">
-                <div class="text-muted small text-uppercase">Найдено записей</div>
-                <div class="fs-4 fw-semibold">@Model.TotalCount</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body py-3">
-                <div class="text-muted small text-uppercase">Отказов</div>
-                <div class="fs-4 fw-semibold @(Model.DeniedCount > 0 ? "text-danger" : "")">@Model.DeniedCount</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body py-3">
-                <div class="text-muted small text-uppercase">Ошибок</div>
-                <div class="fs-4 fw-semibold @(Model.FailedCount > 0 ? "text-warning-emphasis" : "")">@Model.FailedCount</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100">
-            <div class="card-body py-3">
-                <div class="text-muted small text-uppercase">Уникальных IP</div>
-                <div class="fs-4 fw-semibold">@Model.UniqueIpCount</div>
-            </div>
-        </div>
-    </div>
-</div>
-
+<p class="mb-3">Найдено записей — <b>@Model.TotalCount</b> · Отказов — @Model.DeniedCount · Ошибок — @Model.FailedCount · Уникальных IP — @Model.UniqueIpCount</p>
 <div class="card">
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">

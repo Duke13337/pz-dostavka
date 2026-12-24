@@ -6,7 +6,7 @@
 
 <div class="mb-4">
     <h1 class="h3 mb-1">Мои заказы</h1>
-    <p class="text-muted mb-0">Клиентская зона: состав заказа, окно доставки, курьер и статус назначения.</p>
+    <p class="text-muted mb-0">@(Viewer.IsAdmin ? "Выберите покупателя, чтобы увидеть его доставки. Это не изменит доступ к заказам." : "Здесь видно, когда приедет курьер. Обновите страницу, чтобы увидеть изменения.")</p>
 </div>
 
 @if (Model.UnknownClient is not null)
@@ -23,7 +23,7 @@
         <form method="get" asp-action="Index" class="row g-2 align-items-end">
             <div class="col-sm-8 col-lg-6">
                 <label for="client" class="form-label">Покупатель</label>
-                <select id="client" name="client" class="form-select">
+                <select required id="client" name="client" class="form-select">
                     <option value="">— выберите покупателя —</option>
                     @foreach (var name in Model.Clients)
                     {
@@ -36,21 +36,21 @@
             </div>
         </form>
         <div class="small text-muted mt-2">
-            Предпросмотр заказов для администратора.
+            Предпросмотр для администратора
         </div>
     </div>
 </div>
 
 }
 
-@if (Model.SelectedClient is null)
+@if (Model.SelectedClient is null && !Viewer.IsAdmin)
 {
     <div class="alert alert-info" role="status">
         @(Viewer.IsAdmin ? "Выберите покупателя для просмотра заказов." :
             "Для этого телефона пока не выбран покупатель. Попросите администратора указать его в разделе «Доступ по IP».")
     </div>
 }
-else
+else if (Model.SelectedClient is not null)
 {
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 class="h5 mb-0">Заказы покупателя: @Model.SelectedClient</h2>
@@ -79,25 +79,20 @@ else
                     </div>
 
                     <div class="row g-3">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="small text-uppercase text-muted">Окно доставки</div>
                             <div class="fw-semibold">@order.WindowTitle</div>
-                            <div class="small text-muted">Зона: @order.WindowZone · Адрес: @order.Order.Address</div>
+                            <div class="small text-muted">@order.WindowZone · @order.Order.Address</div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="small text-uppercase text-muted">Курьер</div>
                             <div class="fw-semibold @(order.IsCourierAssigned ? "" : "text-muted")">@order.CourierTitle</div>
                             <div class="small text-muted">@order.CourierDetails</div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="small text-uppercase text-muted">Состав заказа</div>
+                        <div class="col-md-4">
+                            <div class="small text-uppercase text-muted">Вес и сумма</div>
                             <div class="fw-semibold">@order.WeightTitle · @order.AmountTitle</div>
-                            <div class="small text-muted">Вес и сумма заказа · зона доставки: @order.Order.Zone</div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="small text-uppercase text-muted">Статус</div>
-                            <div class="fw-semibold">@order.StatusTitle</div>
-                            <div class="small text-muted">Назначение курьера: @order.CourierStatusTitle</div>
+
                         </div>
                     </div>
                 </div>

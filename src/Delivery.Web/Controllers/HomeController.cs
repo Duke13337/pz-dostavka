@@ -33,6 +33,7 @@ public class HomeController : Controller
             SlotsCount = await _db.Slots.CountAsync(cancellationToken),
             CouriersCount = await _db.Couriers.CountAsync(cancellationToken),
             OrdersCount = await _db.Orders.CountAsync(cancellationToken),
+            UnassignedCount = await _db.Orders.CountAsync(o => o.CourierId == null && o.Status != OrderStatus.Delivered, cancellationToken),
             IpEntriesCount = await _db.IpAccessEntries.CountAsync(cancellationToken),
             LastImport = await _db.ImportRuns
                 .AsNoTracking()
