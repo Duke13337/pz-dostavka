@@ -68,3 +68,11 @@ body {
 .access-ttl-input {
   width: 6.5rem;
 }
+
+.audit-table td {
+  vertical-align: top;
+}
+
+.audit-path {
+  word-break: break-word;
+}

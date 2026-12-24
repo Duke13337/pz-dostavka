@@ -14,17 +14,6 @@ public sealed class IpAccessMiddleware
     private const string UnknownIp = "неизвестен";
     private static readonly TimeSpan LastSeenThrottle = TimeSpan.FromSeconds(15);
 
-    private static readonly string[] StaticPrefixes =
-    [
-        "/css/",
-        "/js/",
-        "/lib/",
-        "/_framework/",
-        "/_vs/",
-        "/favicon.ico",
-        "/Delivery.Web.styles.css",
-    ];
-
     private readonly RequestDelegate _next;
 
     public IpAccessMiddleware(RequestDelegate next)
@@ -54,7 +43,7 @@ public sealed class IpAccessMiddleware
         client.Set(normalizedIp ?? UnknownIp, isLocalhost, entry, decision);
 
         // Отмечаем активность сессии для действующих привязок (не чаще раза в 15 секунд).
-        if (decision.IsAllowed && entry is not null && !IsStaticAsset(context.Request.Path))
+        if (decision.IsAllowed && entry is not null && !StaticAssetPaths.IsStaticAsset(context.Request.Path))
         {
             if (entry.LastSeenAt is null || now - entry.LastSeenAt.Value >= LastSeenThrottle)
             {
@@ -65,13 +54,5 @@ public sealed class IpAccessMiddleware
         }
 
         await _next(context);
-    }
-
-    private static bool IsStaticAsset(PathString path)
-    {
-        var value = path.Value;
-        if (string.IsNullOrEmpty(value)) return false;
-
-        return StaticPrefixes.Any(prefix => value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     }
 }

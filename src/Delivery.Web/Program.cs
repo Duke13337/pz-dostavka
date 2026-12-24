@@ -39,6 +39,7 @@ app.UseHttpsRedirection();
 app.UseRouting();
 
 app.UseMiddleware<IpAccessMiddleware>();
+app.UseMiddleware<AuditLogMiddleware>();
 app.UseAuthorization();
 
 app.MapStaticAssets();
